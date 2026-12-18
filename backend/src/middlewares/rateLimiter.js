@@ -1,0 +1,33 @@
+import { rateLimit } from 'express-rate-limit';
+import { env } from '../config/env.js';
+import { ERROR_CODES } from '../constants/index.js';
+
+function createRateLimitHandler(message) {
+  return (_req, res) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: ERROR_CODES.RATE_LIMITED,
+        message,
+        details: [],
+      },
+    });
+  };
+}
+
+export const apiRateLimiter = rateLimit({
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  max: env.isTest ? 10000 : env.RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: createRateLimitHandler('Too many requests. Please try again later.'),
+});
+
+export const authRateLimiter = rateLimit({
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  max: env.isTest ? 1000 : env.AUTH_RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: false,
+  handler: createRateLimitHandler('Too many authentication attempts. Please try again later.'),
+});

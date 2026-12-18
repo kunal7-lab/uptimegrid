@@ -1,13 +1,22 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "UPTIMEGRID Industrial Emergency Response & Resource Sharing Network Backend",
+  "main": "src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "seed": "node scripts/seed.js",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "uptimegrid",
+    "industrial",
+    "spare-parts",
+    "emergency-procurement"
+  ],
+  "author": "Team Apex Squad",
   "license": "ISC",
   "type": "module",
   "dependencies": {
