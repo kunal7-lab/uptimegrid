@@ -281,7 +281,21 @@ export function SearchPage({ inWorkspace = false }) {
           })
         );
         if (data?.extractedRequirements) {
-          setExtractionInfo(data.extractedRequirements);
+          const ext = data.extractedRequirements;
+          setExtractionInfo(ext);
+          if (ext.extractionSource) {
+            setFilters((prev) => ({
+              ...prev,
+              partNumber: prev.partNumber || ext.partNumber || '',
+              partName: prev.partName || ext.partName || '',
+              manufacturer: prev.manufacturer || ext.manufacturer || '',
+              category: prev.category || ext.category || '',
+              machineModel: prev.machineModel || ext.machineModel || '',
+              quantity: prev.quantity || ext.quantity || 1,
+              urgency: ext.urgency || prev.urgency,
+              maxDeliveryHours: prev.maxDeliveryHours || ext.maxDeliveryHours || '',
+            }));
+          }
         }
       } catch (err) {
         setError(err.message || 'Search failed');
@@ -498,6 +512,12 @@ export function SearchPage({ inWorkspace = false }) {
               type="text"
               value={nlText}
               onChange={(e) => setNlText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  runSearch();
+                }
+              }}
               placeholder="e.g., Need two SKF 6205 bearings within three hours near Nagpur MIDC"
               className="flex-1 border border-(--ug-border) bg-(--ug-bg) px-3.5 py-2.5 text-sm text-(--ug-text) focus:border-(--ug-accent) focus:outline-none"
             />
@@ -513,7 +533,7 @@ export function SearchPage({ inWorkspace = false }) {
         </div>
 
         {/* Editable Extracted Parameters Banner */}
-        {extractionInfo && (
+        {extractionInfo?.extractionSource && (
           <div className="border border-(--ug-accent)/40 bg-(--ug-accent-soft) p-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono font-semibold text-(--ug-accent)">

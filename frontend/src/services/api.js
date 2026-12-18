@@ -25,6 +25,9 @@ export const authApi = {
   async login(payload) {
     return unwrap(await apiClient.post('/auth/login', payload));
   },
+  async googleLogin(payload) {
+    return unwrap(await apiClient.post('/auth/google', payload));
+  },
   async refresh(refreshToken) {
     return unwrap(await apiClient.post('/auth/refresh', refreshToken ? { refreshToken } : {}));
   },

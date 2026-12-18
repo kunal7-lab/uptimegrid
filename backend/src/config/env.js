@@ -1,8 +1,12 @@
+import path from 'node:path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
 if (process.env.NODE_ENV !== 'test') {
-  dotenv.config();
+  dotenv.config({
+    path: path.resolve(import.meta.dirname, '../../.env'),
+    quiet: true,
+  });
 }
 
 const booleanString = z
@@ -20,6 +24,7 @@ const envSchema = z
     LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
     MONGODB_URI: z.string().trim().optional().default(''),
     MONGO_SUPPORTS_TRANSACTIONS: booleanString.optional().default(false),
+    MONGO_DNS_SERVERS: z.string().trim().optional().default(''),
     JWT_SECRET: z.string().optional().default(''),
     JWT_REFRESH_SECRET: z.string().optional().default(''),
     JWT_ACCESS_EXPIRES_IN: z.string().trim().min(1).default('15m'),
@@ -30,9 +35,11 @@ const envSchema = z
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+    AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
     GEMINI_API_KEY: z.string().trim().optional().default(''),
-    GEMINI_MODEL: z.string().trim().default('gemini-2.5-flash'),
+    GEMINI_MODEL: z.string().trim().default('gemini-3.5-flash-lite'),
     GEMINI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(8000),
+    GOOGLE_CLIENT_ID: z.string().trim().optional().default(''),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production') {
@@ -80,6 +87,10 @@ export function validateEnv(rawEnv = process.env) {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
+  const mongoDnsServers = data.MONGO_DNS_SERVERS.split(',')
+    .map((ip) => ip.trim())
+    .filter(Boolean);
+
   return Object.freeze({
     ...data,
     JWT_SECRET: data.JWT_SECRET || fallbackSecret,
@@ -87,6 +98,7 @@ export function validateEnv(rawEnv = process.env) {
     isProduction: data.NODE_ENV === 'production',
     isTest: data.NODE_ENV === 'test',
     allowedOrigins,
+    mongoDnsServers,
   });
 }
 

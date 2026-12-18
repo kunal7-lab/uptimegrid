@@ -40,6 +40,7 @@ router.get('/ready', (_req, res) => {
       status: 'ready',
       database: db,
       aiConfigured: Boolean(env.GEMINI_API_KEY),
+      googleAuthConfigured: Boolean(env.GOOGLE_CLIENT_ID),
       timestamp: new Date().toISOString(),
     },
   });

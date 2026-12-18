@@ -12,11 +12,33 @@ export function normalizeManufacturer(value) {
     .replace(/\s+/g, ' ');
 }
 
+const CATEGORY_SYNONYMS = {
+  BEARING: 'BEARINGS',
+  BALL_BEARING: 'BEARINGS',
+  ROLLER_BEARING: 'BEARINGS',
+  MOTOR: 'MOTORS',
+  INDUCTION_MOTOR: 'MOTORS',
+  SERVO_MOTOR: 'MOTORS',
+  SENSOR: 'SENSORS',
+  PROXIMITY_SENSOR: 'SENSORS',
+  HYDRAULIC: 'HYDRAULICS',
+  HYDRAULIC_VALVE: 'HYDRAULICS',
+  PNEUMATIC: 'PNEUMATICS',
+  DRIVE: 'DRIVES',
+  VFD: 'DRIVES',
+  BELT: 'BELTS',
+  SEAL: 'SEALS',
+  CONTROLLER: 'CONTROLLERS',
+  VALVE: 'VALVES',
+  PUMP: 'PUMPS',
+};
+
 export function normalizeCategory(value) {
-  return String(value || '')
+  const normalized = String(value || '')
     .trim()
     .toUpperCase()
     .replace(/\s+/g, '_');
+  return CATEGORY_SYNONYMS[normalized] || normalized;
 }
 
 export function parseTechnicalSpecsInput(input) {

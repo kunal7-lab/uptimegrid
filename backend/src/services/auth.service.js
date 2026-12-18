@@ -19,6 +19,7 @@ import {
   verifyRefreshToken,
 } from '../utils/jwt.js';
 import { recordAuditLog } from './audit.service.js';
+import { verifyGoogleIdToken } from './googleAuth.service.js';
 
 function slugifyOrgName(name) {
   const base = String(name)
@@ -186,6 +187,83 @@ export async function loginUser({ email, password }, context = {}) {
   };
 }
 
+export async function authenticateWithGoogle(
+  { credential, role = ROLES.MAINTENANCE_ENGINEER },
+  context = {},
+  deps = {}
+) {
+  if (!PUBLIC_REGISTRATION_ROLES.includes(role)) {
+    throw new AppError(
+      'Public Google sign-in cannot assign administrator privileges',
+      403,
+      ERROR_CODES.FORBIDDEN
+    );
+  }
+
+  const googleProfile = await verifyGoogleIdToken(credential, deps);
+
+  let user = await User.findOne({
+    $or: [{ googleId: googleProfile.googleId }, { email: googleProfile.email }],
+  }).select('+passwordHash');
+
+  let isNewUser = false;
+
+  if (user) {
+    if (!user.isActive) {
+      throw new AppError('Account is deactivated', 403, ERROR_CODES.FORBIDDEN);
+    }
+    if (user.googleId && user.googleId !== googleProfile.googleId) {
+      throw new AppError(
+        'Email is already linked to a different Google account',
+        409,
+        ERROR_CODES.CONFLICT
+      );
+    }
+    if (!user.googleId) {
+      user.googleId = googleProfile.googleId;
+      user.authProvider = user.passwordHash ? 'BOTH' : 'GOOGLE';
+    }
+    user.lastLoginAt = new Date();
+    await user.save();
+  } else {
+    isNewUser = true;
+    user = await User.create({
+      name: googleProfile.name,
+      email: googleProfile.email,
+      passwordHash: null,
+      googleId: googleProfile.googleId,
+      authProvider: 'GOOGLE',
+      role,
+      organizationId: null,
+      lastLoginAt: new Date(),
+    });
+  }
+
+  const { accessToken, refreshToken } = await issueSessionTokens({
+    user,
+    userAgent: context.userAgent,
+    ipAddress: context.ipAddress,
+  });
+
+  await recordAuditLog({
+    actorUserId: user._id,
+    actorRole: user.role,
+    organizationId: user.organizationId,
+    action: isNewUser ? 'AUTH_REGISTER_GOOGLE' : 'AUTH_LOGIN_GOOGLE',
+    resourceType: 'User',
+    resourceId: user._id,
+    ipAddress: context.ipAddress,
+    requestId: context.requestId,
+  });
+
+  return {
+    user: sanitizeUserResponse(user),
+    accessToken,
+    refreshToken,
+    isNewUser,
+  };
+}
+
 export async function rotateRefreshSession(rawRefreshToken, context = {}) {
   if (!rawRefreshToken) {
     throw new AppError('Refresh token is required', 401, ERROR_CODES.UNAUTHORIZED);
@@ -291,6 +369,13 @@ export async function changeUserPassword(userId, { currentPassword, newPassword 
   const user = await User.findById(userId).select('+passwordHash');
   if (!user) {
     throw new AppError('User not found', 404, ERROR_CODES.NOT_FOUND);
+  }
+  if (!user.passwordHash) {
+    throw new AppError(
+      'This account uses Google Sign-In and does not have a local password configured',
+      400,
+      ERROR_CODES.BAD_REQUEST
+    );
   }
 
   const validCurrent = await verifyPassword(currentPassword, user.passwordHash);

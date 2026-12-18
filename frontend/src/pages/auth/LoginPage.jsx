@@ -3,12 +3,13 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { AlertCircle, KeyRound, ShieldCheck } from 'lucide-react';
+import { GoogleSignInButton } from '../../components/auth/GoogleSignInButton';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
-import { clearAuthError, loginUser } from '../../store/authSlice';
+import { clearAuthError, googleLoginUser, loginUser } from '../../store/authSlice';
 import { loginSchema } from '../../validators/auth.validator';
 
 const DEMO_ACCOUNTS = [
@@ -56,6 +57,18 @@ export function LoginPage() {
   const applyDemoCredentials = (email) => {
     setForm({ email, password: 'DemoPassword@2027' });
     setFieldErrors({});
+  };
+
+  const handleGoogleCredential = async (credential) => {
+    dispatch(clearAuthError());
+    const action = await dispatch(googleLoginUser({ credential }));
+    if (googleLoginUser.fulfilled.match(action)) {
+      toast.success('Signed in with Google');
+      const target = action.payload?.user?.organizationId ? from : '/app/onboarding';
+      navigate(target, { replace: true });
+    } else {
+      toast.error(action.payload?.message || 'Google sign in failed');
+    }
   };
 
   return (
@@ -117,6 +130,16 @@ export function LoginPage() {
                 Sign In
               </Button>
             </form>
+
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-(--ug-border)" />
+              <span className="font-mono text-[11px] uppercase tracking-wider text-(--ug-text-muted)">
+                OR
+              </span>
+              <div className="h-px flex-1 bg-(--ug-border)" />
+            </div>
+
+            <GoogleSignInButton loading={loading} onCredential={handleGoogleCredential} />
 
             <div className="mt-6 border-t border-(--ug-border) pt-4 text-center text-sm text-(--ug-text-muted)">
               New plant or supplier?{' '}

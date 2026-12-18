@@ -31,3 +31,24 @@ export const authRateLimiter = rateLimit({
   skipSuccessfulRequests: false,
   handler: createRateLimitHandler('Too many authentication attempts. Please try again later.'),
 });
+
+export const aiRateLimiter = rateLimit({
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  max: env.isTest ? 1000 : env.AI_RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: createRateLimitHandler(
+    'AI extraction rate limit exceeded. Please refine structured filters or retry shortly.'
+  ),
+});
+
+export const aiSearchRateLimiter = rateLimit({
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  max: env.isTest ? 1000 : env.AI_RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => !String(req.body?.text || '').trim(),
+  handler: createRateLimitHandler(
+    'AI search rate limit exceeded. Clear the natural-language prompt and search via structured filters.'
+  ),
+});

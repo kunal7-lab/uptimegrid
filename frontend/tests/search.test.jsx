@@ -129,4 +129,45 @@ describe('SearchPage & Explainable Recovery Ranking', () => {
     expect(screen.getByText(/Recovery Priority Score \(Heuristic\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Exact part number match/i)).toBeInTheDocument();
   });
+
+  it('extracts structured Gemini AI parameters into search filters via Extract Parameters', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(searchApi, 'extractRequirement').mockResolvedValue({
+      data: {
+        source: 'gemini',
+        fallbackUsed: false,
+        warnings: [],
+        extracted: {
+          partName: 'SKF 6205 Ball Bearing',
+          partNumber: '6205',
+          manufacturer: 'SKF',
+          category: 'BEARINGS',
+          machineModel: 'CNC',
+          quantity: 2,
+          urgency: 'HIGH',
+          maxDeliveryHours: 3,
+        },
+      },
+    });
+
+    render(
+      <Provider store={makeStore()}>
+        <ThemeProvider>
+          <MemoryRouter>
+            <SearchPage />
+          </MemoryRouter>
+        </ThemeProvider>
+      </Provider>
+    );
+
+    const input = screen.getByLabelText(/natural-language maintenance requirement/i);
+    await user.type(input, 'Need two SKF 6205 bearings within 3 hours');
+    await user.click(screen.getByRole('button', { name: /extract parameters/i }));
+
+    expect(await screen.findByText(/Google Gemini Structured Output/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/part number/i)).toHaveValue('6205');
+    expect(screen.getByLabelText(/manufacturer/i)).toHaveValue('SKF');
+    expect(screen.getByLabelText(/category/i)).toHaveValue('BEARINGS');
+  });
 });

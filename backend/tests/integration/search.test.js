@@ -20,6 +20,7 @@ describe('Intelligent Search & Extraction Endpoints', () => {
       });
 
     expect(res.status).toBe(200);
+    expect(res.headers['ratelimit-limit']).toBeTruthy();
     expect(res.body.success).toBe(true);
     expect(res.body.data.extracted.manufacturer).toBe('SKF');
     expect(res.body.data.extracted.partNumber).toBe('6205');
@@ -128,6 +129,7 @@ describe('Intelligent Search & Extraction Endpoints', () => {
       });
 
     expect(res.status).toBe(200);
+    expect(res.headers['ratelimit-limit']).toBeTruthy();
     expect(res.body.success).toBe(true);
     expect(res.body.data.buckets.exactMatches.length).toBe(1);
     expect(res.body.data.buckets.exactMatches[0].partNumber).toBe('SKF-6205-2Z');

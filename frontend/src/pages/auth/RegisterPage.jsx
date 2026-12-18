@@ -3,13 +3,14 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { AlertCircle, UserPlus } from 'lucide-react';
+import { GoogleSignInButton } from '../../components/auth/GoogleSignInButton';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Input, Select } from '../../components/ui/Input';
 import { NAGPUR_DEFAULT_COORDS, ORG_TYPES, PUBLIC_ROLES, ROLE_LABELS, ROLES } from '../../constants';
-import { clearAuthError, registerUser } from '../../store/authSlice';
+import { clearAuthError, googleLoginUser, registerUser } from '../../store/authSlice';
 import { organizationSchema, registerSchema } from '../../validators/auth.validator';
 
 export function RegisterPage() {
@@ -104,6 +105,18 @@ export function RegisterPage() {
       navigate(includeOrg ? '/app' : '/app/onboarding', { replace: true });
     } else {
       toast.error(action.payload?.message || 'Registration failed');
+    }
+  };
+
+  const handleGoogleCredential = async (credential) => {
+    dispatch(clearAuthError());
+    const action = await dispatch(googleLoginUser({ credential, role: form.role }));
+    if (googleLoginUser.fulfilled.match(action)) {
+      toast.success('Signed in with Google');
+      const target = action.payload?.user?.organizationId ? '/app' : '/app/onboarding';
+      navigate(target, { replace: true });
+    } else {
+      toast.error(action.payload?.message || 'Google sign in failed');
     }
   };
 
@@ -273,6 +286,16 @@ export function RegisterPage() {
               Complete Registration
             </Button>
           </form>
+
+          <div className="my-5 flex items-center gap-3">
+            <div className="h-px flex-1 bg-(--ug-border)" />
+            <span className="font-mono text-[11px] uppercase tracking-wider text-(--ug-text-muted)">
+              OR CONTINUE WITH GOOGLE AS {ROLE_LABELS[form.role]}
+            </span>
+            <div className="h-px flex-1 bg-(--ug-border)" />
+          </div>
+
+          <GoogleSignInButton loading={loading} onCredential={handleGoogleCredential} />
 
           <p className="mt-5 text-center text-sm text-(--ug-text-muted)">
             Already registered?{' '}

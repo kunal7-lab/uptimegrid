@@ -20,8 +20,19 @@ const userSchema = new mongoose.Schema(
     },
     passwordHash: {
       type: String,
-      required: true,
+      required: false,
+      default: null,
       select: false,
+    },
+    googleId: {
+      type: String,
+      trim: true,
+      default: undefined,
+    },
+    authProvider: {
+      type: String,
+      enum: ['LOCAL', 'GOOGLE', 'BOTH'],
+      default: 'LOCAL',
     },
     role: {
       type: String,
@@ -72,5 +83,6 @@ const userSchema = new mongoose.Schema(
 
 userSchema.index({ organizationId: 1, role: 1 });
 userSchema.index({ email: 1 }, { unique: true });
+userSchema.index({ googleId: 1 }, { unique: true, sparse: true });
 
 export const User = mongoose.model('User', userSchema);

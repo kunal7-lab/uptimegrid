@@ -25,7 +25,15 @@ const SENSITIVE_KEYS = new Set([
   'apikey',
   'gemini_api_key',
   'x-api-key',
+  'mongodb_uri',
 ]);
+
+function maskConnectionStrings(str) {
+  return str.replace(
+    /(mongodb(?:\+srv)?:\/\/)([^:\s/@]+):([^@\s]+)@/gi,
+    '$1***:***@'
+  );
+}
 
 export function redactSensitive(value, depth = 0) {
   if (depth > 6 || value === null || value === undefined) {
@@ -34,12 +42,15 @@ export function redactSensitive(value, depth = 0) {
   if (Array.isArray(value)) {
     return value.map((item) => redactSensitive(item, depth + 1));
   }
+  if (typeof value === 'string') {
+    return maskConnectionStrings(value);
+  }
   if (value instanceof Error) {
     return {
       name: value.name,
-      message: value.message,
+      message: maskConnectionStrings(value.message || ''),
       code: value.code,
-      ...(env.isProduction ? {} : { stack: value.stack }),
+      ...(env.isProduction ? {} : { stack: value.stack ? maskConnectionStrings(value.stack) : undefined }),
     };
   }
   if (typeof value === 'object') {

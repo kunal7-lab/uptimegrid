@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import jwt from 'jsonwebtoken';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
@@ -5,6 +7,8 @@ import { User } from '../../src/models/User.model.js';
 import { RefreshSession } from '../../src/models/RefreshSession.model.js';
 import { SupplierProfile } from '../../src/models/SupplierProfile.model.js';
 import { AuditLog } from '../../src/models/AuditLog.model.js';
+import { authenticateWithGoogle } from '../../src/services/auth.service.js';
+import { clearGoogleJwksCache } from '../../src/services/googleAuth.service.js';
 import { signAccessToken, signRefreshToken } from '../../src/utils/jwt.js';
 import { ROLES } from '../../src/constants/index.js';
 
@@ -175,5 +179,62 @@ describe('Authentication, RBAC & Ownership Enforcement', () => {
       { tokenFamily: 'fam-reuse', revokedAt: null },
       expect.objectContaining({ $set: expect.objectContaining({ revokedReason: 'reuse_detected' }) })
     );
+  });
+
+  it('rejects POST /api/auth/google with missing credential or ADMINISTRATOR role', async () => {
+    const missingRes = await request(app).post('/api/auth/google').send({});
+    expect(missingRes.status).toBe(400);
+    expect(missingRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    const adminRes = await request(app).post('/api/auth/google').send({
+      credential: 'a.very-long-dummy-credential-string-for-validation',
+      role: ROLES.ADMINISTRATOR,
+    });
+    expect(adminRes.status).toBe(403);
+    expect(adminRes.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('creates user and issues JWT + refresh session for verified Google ID tokens (with mocked models)', async () => {
+    clearGoogleJwksCache();
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'int-kid', alg: 'RS256', use: 'sig' };
+    const clientId = '99999-test.apps.googleusercontent.com';
+
+    const credential = jwt.sign(
+      { sub: 'google-sub-1', email: 'google.eng@plant.in', email_verified: true, name: 'Meera Kulkarni' },
+      privateKey,
+      { algorithm: 'RS256', keyid: 'int-kid', issuer: 'https://accounts.google.com', audience: clientId, expiresIn: '5m' }
+    );
+
+    vi.spyOn(User, 'findOne').mockReturnValue({
+      select: vi.fn().mockResolvedValue(null),
+    });
+    const createdUser = {
+      _id: '507f1f77bcf86cd799439088',
+      name: 'Meera Kulkarni',
+      email: 'google.eng@plant.in',
+      role: ROLES.MAINTENANCE_ENGINEER,
+      organizationId: null,
+      authProvider: 'GOOGLE',
+      googleId: 'google-sub-1',
+      toObject() {
+        return { ...this, toObject: undefined };
+      },
+    };
+    vi.spyOn(User, 'create').mockResolvedValue(createdUser);
+    vi.spyOn(RefreshSession, 'create').mockResolvedValue({});
+    vi.spyOn(AuditLog, 'create').mockResolvedValue({});
+
+    const res = await authenticateWithGoogle(
+      { credential, role: ROLES.MAINTENANCE_ENGINEER },
+      { ipAddress: '127.0.0.1', userAgent: 'vitest' },
+      { clientId, fetchJwks: vi.fn().mockResolvedValue([jwk]) }
+    );
+
+    expect(res.isNewUser).toBe(true);
+    expect(res.user.email).toBe('google.eng@plant.in');
+    expect(res.user.passwordHash).toBeUndefined();
+    expect(res.accessToken).toBeTruthy();
+    expect(res.refreshToken).toBeTruthy();
   });
 });

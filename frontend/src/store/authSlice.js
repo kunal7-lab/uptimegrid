@@ -52,6 +52,23 @@ export const registerUser = createAsyncThunk(
   }
 );
 
+export const googleLoginUser = createAsyncThunk(
+  'auth/googleLoginUser',
+  async (payload, { rejectWithValue }) => {
+    try {
+      const { data } = await authApi.googleLogin(payload);
+      tokenStorage.setSession({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        user: data.user,
+      });
+      return data;
+    } catch (err) {
+      return rejectWithValue(err);
+    }
+  }
+);
+
 export const logoutUser = createAsyncThunk('auth/logoutUser', async () => {
   try {
     const refreshToken = tokenStorage.getRefreshToken();
@@ -148,6 +165,22 @@ const authSlice = createSlice({
       .addCase(registerUser.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload?.message || 'Registration failed';
+      })
+      .addCase(googleLoginUser.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+        state.sessionExpired = false;
+      })
+      .addCase(googleLoginUser.fulfilled, (state, action) => {
+        state.loading = false;
+        state.user = action.payload.user;
+        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
+        state.sessionExpired = false;
+      })
+      .addCase(googleLoginUser.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload?.message || 'Google authentication failed';
       })
       .addCase(logoutUser.fulfilled, (state) => {
         state.user = null;

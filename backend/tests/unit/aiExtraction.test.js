@@ -85,4 +85,69 @@ describe('AI Requirement Intelligence & Deterministic Fallback', () => {
     expect(result.extracted.partNumber).toBe('7008');
     expect(result.extracted.quantity).toBe(3);
   });
+
+  it('normalizes singular Gemini category labels and recovers on deprecated model 404', async () => {
+    const calls = [];
+    const modelFallbackClient = {
+      models: {
+        generateContent: async ({ model }) => {
+          calls.push(model);
+          if (model === 'gemini-2.5-flash') {
+            const err = new Error('This model models/gemini-2.5-flash is no longer available');
+            err.status = 404;
+            throw err;
+          }
+          return {
+            text: JSON.stringify({
+              partName: 'SKF 6205 Bearing',
+              partNumber: '6205',
+              manufacturer: 'SKF',
+              category: 'BEARING',
+              machineModel: 'CNC',
+              quantity: 2,
+              urgency: 'HIGH',
+              keywords: ['SKF', '6205'],
+            }),
+          };
+        },
+      },
+    };
+
+    const result = await extractIndustrialRequirement('Need two SKF 6205 bearings', {
+      apiKey: 'fake-key-for-unit-test',
+      model: 'gemini-2.5-flash',
+      aiClient: modelFallbackClient,
+    });
+
+    expect(calls).toEqual(['gemini-2.5-flash', 'gemini-3.5-flash-lite']);
+    expect(result.source).toBe('gemini');
+    expect(result.model).toBe('gemini-3.5-flash-lite');
+    expect(result.extracted.category).toBe('BEARINGS');
+  });
+
+  it('enforces timeout and redacts API keys if an error message leaks one', async () => {
+    const slowClient = {
+      models: {
+        generateContent: ({ config }) =>
+          new Promise((_, reject) => {
+            config?.abortSignal?.addEventListener('abort', () => {
+              reject(new Error('Aborted request with ?key=AIzaSyTestSecretKeyValue123456'));
+            });
+          }),
+      },
+    };
+
+    const result = await extractIndustrialRequirement(
+      'Need 2 SKF 6205 bearings in Nagpur MIDC',
+      {
+        apiKey: 'fake-key-for-unit-test',
+        timeoutMs: 25,
+        aiClient: slowClient,
+      }
+    );
+
+    expect(result.source).toBe('deterministic_fallback');
+    expect(result.fallbackUsed).toBe(true);
+    expect(result.warnings.join(' ')).not.toContain('AIzaSyTestSecretKeyValue');
+  });
 });

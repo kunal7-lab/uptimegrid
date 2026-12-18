@@ -48,3 +48,8 @@ export const changePasswordSchema = z.object({
     .min(8, 'New password must be at least 8 characters')
     .max(128),
 });
+
+export const googleAuthSchema = z.object({
+  credential: z.string().trim().min(20, 'Google ID token credential is required'),
+  role: z.enum(Object.values(ROLES)).optional().default(ROLES.MAINTENANCE_ENGINEER),
+});

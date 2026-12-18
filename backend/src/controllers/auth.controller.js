@@ -1,5 +1,6 @@
 import { env } from '../config/env.js';
 import {
+  authenticateWithGoogle,
   changeUserPassword,
   getCurrentUserProfile,
   loginUser,
@@ -56,6 +57,22 @@ export async function login(req, res) {
       user: result.user,
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,
+    },
+  });
+}
+
+export async function googleLogin(req, res) {
+  const result = await authenticateWithGoogle(req.body, getRequestContext(req));
+  setRefreshCookie(res, result.refreshToken);
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: result.isNewUser ? 'Account created via Google Sign-In' : 'Google login successful',
+    data: {
+      user: result.user,
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      isNewUser: result.isNewUser,
     },
   });
 }
