@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { User } from '../../src/models/User.model.js';
+import { prisma } from '../../src/config/database.js';
 import { authenticateSocket, initializeSocketServer } from '../../src/sockets/index.js';
 import { signAccessToken, signRefreshToken } from '../../src/utils/jwt.js';
 import { ROLES } from '../../src/constants/index.js';
@@ -42,14 +42,12 @@ describe('Socket.IO Authentication & Room Authorization', () => {
   it('authenticates valid Bearer access token and attaches user & organization context', async () => {
     const userId = '507f1f77bcf86cd799439011';
     const orgId = '507f1f77bcf86cd799439012';
-    vi.spyOn(User, 'findById').mockReturnValue({
-      lean: vi.fn().mockResolvedValue({
-        _id: userId,
-        name: 'Socket Ops',
-        role: ROLES.MAINTENANCE_ENGINEER,
-        organizationId: orgId,
-        isActive: true,
-      }),
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({
+      id: userId,
+      name: 'Socket Ops',
+      role: ROLES.MAINTENANCE_ENGINEER,
+      organizationId: orgId,
+      isActive: true,
     });
 
     const accessToken = signAccessToken({

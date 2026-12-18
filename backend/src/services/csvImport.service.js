@@ -1,9 +1,7 @@
 import Papa from 'papaparse';
 import { z } from 'zod';
+import { prisma, runInTransaction } from '../config/database.js';
 import { ERROR_CODES, INVENTORY_SOURCE_TYPES, PART_CONDITIONS } from '../constants/index.js';
-import { Inventory } from '../models/Inventory.model.js';
-import { Organization } from '../models/Organization.model.js';
-import { SupplierProfile } from '../models/SupplierProfile.model.js';
 import { AppError } from '../utils/AppError.js';
 import {
   normalizeCategory,
@@ -186,7 +184,7 @@ export function parseAndValidateInventoryCsv(csvText) {
   const seenKeys = new Map();
 
   parsed.data.forEach((rawRow, index) => {
-    const rowNumber = index + 2; // +1 for 1-based indexing, +1 for header row
+    const rowNumber = index + 2;
     const parserErrors = parseErrorByRow.get(index);
     if (parserErrors?.length) {
       rejectedRows.push({
@@ -255,15 +253,13 @@ export function parseAndValidateInventoryCsv(csvText) {
       unitPrice: row.unitPrice,
       currency: row.currency,
       condition: row.condition,
-      warehouseName: row.warehouseName,
+      warehouseName: row.warehouseName || null,
       address:
         row.city || row.state || row.industrialZone
-          ? { city: row.city, state: row.state, industrialZone: row.industrialZone }
+          ? { city: row.city || '', state: row.state || '', industrialZone: row.industrialZone || '' }
           : null,
-      coordinates:
-        row.longitude && row.latitude
-          ? [Number(row.longitude), Number(row.latitude)]
-          : null,
+      longitude: row.longitude ? Number(row.longitude) : null,
+      latitude: row.latitude ? Number(row.latitude) : null,
       estimatedDispatchHours: row.estimatedDispatchHours,
     });
   });
@@ -288,8 +284,8 @@ export async function importInventoryFromCsv(user, fileBuffer, options = {}, con
   const { totalRows, validRows, rejectedRows } = parseAndValidateInventoryCsv(csvText);
 
   const [org, supplierProfile] = await Promise.all([
-    Organization.findById(user.organizationId).lean(),
-    SupplierProfile.findOne({ organizationId: user.organizationId }).lean(),
+    prisma.organization.findUnique({ where: { id: user.organizationId } }),
+    prisma.supplierProfile.findUnique({ where: { organizationId: user.organizationId } }),
   ]);
 
   if (!org) {
@@ -313,11 +309,15 @@ export async function importInventoryFromCsv(user, fileBuffer, options = {}, con
         organizationId: user.organizationId,
       });
 
-      const existing = await Inventory.findOne({
-        organizationId: user.organizationId,
-        sparePartId: sparePart._id,
-        condition: row.condition,
-        isSharedResource: false,
+      const existing = await prisma.inventory.findUnique({
+        where: {
+          organizationId_sparePartId_condition_isSharedResource: {
+            organizationId: user.organizationId,
+            sparePartId: sparePart.id,
+            condition: row.condition,
+            isSharedResource: false,
+          },
+        },
       });
 
       if (existing) {
@@ -340,10 +340,10 @@ export async function importInventoryFromCsv(user, fileBuffer, options = {}, con
           continue;
         }
 
-        const updated = await Inventory.findOneAndUpdate(
-          { _id: existing._id, reservedQuantity: { $lte: row.quantity } },
-          {
-            $set: {
+        const updated = await runInTransaction(async (tx) => {
+          const res = await tx.inventory.updateMany({
+            where: { id: existing.id, reservedQuantity: { lte: row.quantity } },
+            data: {
               quantity: row.quantity,
               unitPrice: row.unitPrice,
               currency: row.currency,
@@ -352,18 +352,19 @@ export async function importInventoryFromCsv(user, fileBuffer, options = {}, con
               isAvailable: row.quantity > existing.reservedQuantity,
               isActive: true,
               lastStockConfirmedAt: new Date(),
-              updatedBy: user.id,
+              updatedById: user.id,
+              stockConfirmationCount: { increment: 1 },
               ...(row.warehouseName ? { warehouseName: row.warehouseName } : {}),
-              ...(row.coordinates
-                ? { warehouseLocation: { type: 'Point', coordinates: row.coordinates } }
+              ...(row.longitude !== null && row.latitude !== null
+                ? { longitude: row.longitude, latitude: row.latitude }
                 : {}),
               ...(Object.keys(row.technicalSpecs).length ? { technicalSpecs: row.technicalSpecs } : {}),
               ...(row.machineModels.length ? { machineModels: row.machineModels } : {}),
             },
-            $inc: { stockConfirmationCount: 1 },
-          },
-          { new: true }
-        );
+          });
+          if (res.count === 0) return null;
+          return tx.inventory.findUnique({ where: { id: existing.id } });
+        });
 
         if (!updated) {
           rejectedRows.push({
@@ -375,7 +376,7 @@ export async function importInventoryFromCsv(user, fileBuffer, options = {}, con
         }
 
         updatedCount += 1;
-        importedIds.push(String(updated._id));
+        importedIds.push(String(updated.id));
       } else {
         if (mode === 'update_only') {
           rejectedRows.push({
@@ -386,47 +387,52 @@ export async function importInventoryFromCsv(user, fileBuffer, options = {}, con
           continue;
         }
 
-        const coords =
-          row.coordinates || supplierProfile?.location?.coordinates || org.location.coordinates;
+        const longitude =
+          row.longitude ?? supplierProfile?.longitude ?? org.longitude;
+        const latitude =
+          row.latitude ?? supplierProfile?.latitude ?? org.latitude;
 
-        const created = await Inventory.create({
-          organizationId: user.organizationId,
-          supplierId: supplierProfile?._id || null,
-          sparePartId: sparePart._id,
-          sourceType: INVENTORY_SOURCE_TYPES.SUPPLIER_STOCK,
-          partName: sparePart.partName,
-          partNumber: sparePart.partNumber,
-          normalizedPartNumber: sparePart.normalizedPartNumber,
-          manufacturer: sparePart.manufacturer,
-          normalizedManufacturer: sparePart.normalizedManufacturer,
-          category: sparePart.category,
-          machineModels: row.machineModels.length ? row.machineModels : sparePart.machineModels,
-          technicalSpecs: Object.keys(row.technicalSpecs).length
-            ? row.technicalSpecs
-            : sparePart.technicalSpecs,
-          quantity: row.quantity,
-          reservedQuantity: 0,
-          lowStockThreshold: row.lowStockThreshold,
-          unitPrice: row.unitPrice,
-          currency: row.currency,
-          warehouseName: row.warehouseName || `${org.name} Warehouse`,
-          warehouseLocation: { type: 'Point', coordinates: coords },
-          address: row.address || {
-            city: org.address?.city,
-            state: org.address?.state,
-            industrialZone: org.address?.industrialZone,
+        const created = await prisma.inventory.create({
+          data: {
+            organizationId: user.organizationId,
+            supplierId: supplierProfile?.id || null,
+            sparePartId: sparePart.id,
+            sourceType: INVENTORY_SOURCE_TYPES.SUPPLIER_STOCK,
+            partName: sparePart.partName,
+            partNumber: sparePart.partNumber,
+            normalizedPartNumber: sparePart.normalizedPartNumber,
+            manufacturer: sparePart.manufacturer,
+            normalizedManufacturer: sparePart.normalizedManufacturer,
+            category: sparePart.category,
+            machineModels: row.machineModels.length ? row.machineModels : sparePart.machineModels,
+            technicalSpecs: Object.keys(row.technicalSpecs).length
+              ? row.technicalSpecs
+              : sparePart.technicalSpecs,
+            quantity: row.quantity,
+            reservedQuantity: 0,
+            lowStockThreshold: row.lowStockThreshold,
+            unitPrice: row.unitPrice,
+            currency: row.currency,
+            warehouseName: row.warehouseName || `${org.name} Warehouse`,
+            longitude: Number(longitude),
+            latitude: Number(latitude),
+            address: row.address || {
+              city: org.address?.city,
+              state: org.address?.state,
+              industrialZone: org.address?.industrialZone,
+            },
+            condition: row.condition,
+            isAvailable: row.quantity > 0,
+            lastStockConfirmedAt: new Date(),
+            stockConfirmationCount: 1,
+            estimatedDispatchHours: row.estimatedDispatchHours,
+            isSharedResource: false,
+            updatedById: user.id,
           },
-          condition: row.condition,
-          isAvailable: row.quantity > 0,
-          lastStockConfirmedAt: new Date(),
-          stockConfirmationCount: 1,
-          estimatedDispatchHours: row.estimatedDispatchHours,
-          isSharedResource: false,
-          updatedBy: user.id,
         });
 
         insertedCount += 1;
-        importedIds.push(String(created._id));
+        importedIds.push(String(created.id));
       }
     } catch (err) {
       rejectedRows.push({

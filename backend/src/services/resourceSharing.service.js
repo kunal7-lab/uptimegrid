@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { prisma } from '../config/database.js';
 import {
   ERROR_CODES,
   INVENTORY_SOURCE_TYPES,
@@ -6,9 +7,8 @@ import {
   RESOURCE_TRANSFER_STATUS,
   ROLES,
 } from '../constants/index.js';
-import { Inventory } from '../models/Inventory.model.js';
-import { ResourceTransfer } from '../models/ResourceTransfer.model.js';
 import { AppError } from '../utils/AppError.js';
+import { toResourceTransferDto } from '../utils/prismaMappers.js';
 import { recordAuditLog } from './audit.service.js';
 import { emitDomainEvent } from './eventBus.js';
 import { createInventoryItem, listInventory } from './inventory.service.js';
@@ -44,16 +44,20 @@ export async function requestSharedResourceTransfer(user, inventoryId, payload, 
 
   const idempotencyKey = payload.idempotencyKey || context.idempotencyKey || null;
   if (idempotencyKey) {
-    const existing = await ResourceTransfer.findOne({
-      requesterOrgId: user.organizationId,
-      idempotencyKey,
-    }).lean();
+    const existing = await prisma.resourceTransfer.findUnique({
+      where: {
+        requesterOrgId_idempotencyKey: {
+          requesterOrgId: user.organizationId,
+          idempotencyKey,
+        },
+      },
+    });
     if (existing) {
-      return { transfer: existing, reservation: null, idempotentReplay: true };
+      return { transfer: toResourceTransferDto(existing), reservation: null, idempotentReplay: true };
     }
   }
 
-  const resource = await Inventory.findById(inventoryId).lean();
+  const resource = await prisma.inventory.findUnique({ where: { id: inventoryId } });
   if (!resource || !resource.isActive || !resource.isSharedResource) {
     throw new AppError('Shared industrial resource not found', 404, ERROR_CODES.NOT_FOUND);
   }
@@ -73,17 +77,19 @@ export async function requestSharedResourceTransfer(user, inventoryId, payload, 
 
   const requiresApproval = resource.sharingConditions?.approvalRequired !== false;
 
-  const transfer = await ResourceTransfer.create({
-    transferCode: generateTransferCode(),
-    inventoryId: resource._id,
-    ownerOrgId: resource.organizationId,
-    requesterOrgId: user.organizationId,
-    requestedBy: user.id,
-    quantity: payload.quantity,
-    purpose: payload.purpose,
-    expectedReturnDate: payload.expectedReturnDate ? new Date(payload.expectedReturnDate) : null,
-    status: requiresApproval ? RESOURCE_TRANSFER_STATUS.PENDING : RESOURCE_TRANSFER_STATUS.RESERVED,
-    ...(idempotencyKey ? { idempotencyKey } : {}),
+  let transfer = await prisma.resourceTransfer.create({
+    data: {
+      transferCode: generateTransferCode(),
+      inventoryId: resource.id,
+      ownerOrgId: resource.organizationId,
+      requesterOrgId: user.organizationId,
+      requestedById: user.id,
+      quantity: payload.quantity,
+      purpose: payload.purpose,
+      expectedReturnDate: payload.expectedReturnDate ? new Date(payload.expectedReturnDate) : null,
+      status: requiresApproval ? RESOURCE_TRANSFER_STATUS.PENDING : RESOURCE_TRANSFER_STATUS.RESERVED,
+      ...(idempotencyKey ? { idempotencyKey } : {}),
+    },
   });
 
   let reservation = null;
@@ -91,19 +97,23 @@ export async function requestSharedResourceTransfer(user, inventoryId, payload, 
     const rsv = await createReservation(
       user,
       {
-        inventoryId: String(resource._id),
+        inventoryId: String(resource.id),
         quantity: payload.quantity,
-        resourceTransferId: String(transfer._id),
+        resourceTransferId: String(transfer.id),
         expiresInHours: payload.expiresInHours || 24,
         notes: `Shared resource transfer ${transfer.transferCode}`,
-        idempotencyKey: `transfer-${transfer._id}`,
+        idempotencyKey: `transfer-${transfer.id}`,
       },
       context
     );
     reservation = rsv.reservation;
-    transfer.reservationId = reservation._id;
-    await transfer.save();
+    transfer = await prisma.resourceTransfer.update({
+      where: { id: transfer.id },
+      data: { reservationId: reservation.id },
+    });
   }
+
+  const transferDto = toResourceTransferDto(transfer);
 
   await recordAuditLog({
     actorUserId: user.id,
@@ -111,26 +121,26 @@ export async function requestSharedResourceTransfer(user, inventoryId, payload, 
     organizationId: user.organizationId,
     action: 'RESOURCE_TRANSFER_REQUESTED',
     resourceType: 'ResourceTransfer',
-    resourceId: transfer._id,
+    resourceId: transferDto.id,
     metadata: { inventoryId, quantity: payload.quantity },
     ipAddress: context.ipAddress,
     requestId: context.requestId,
   });
 
   emitDomainEvent(NOTIFICATION_TYPES.RESOURCE_TRANSFER_REQUESTED, {
-    transfer: transfer.toObject(),
+    transfer: transferDto,
     targetOrgIds: [String(resource.organizationId)],
   });
 
   return {
-    transfer: transfer.toObject(),
+    transfer: transferDto,
     reservation,
     idempotentReplay: false,
   };
 }
 
 export async function decideSharedResourceTransfer(user, transferId, payload, context = {}) {
-  const transfer = await ResourceTransfer.findById(transferId);
+  const transfer = await prisma.resourceTransfer.findUnique({ where: { id: transferId } });
   if (!transfer) {
     throw new AppError('Resource transfer request not found', 404, ERROR_CODES.NOT_FOUND);
   }
@@ -150,43 +160,53 @@ export async function decideSharedResourceTransfer(user, transferId, payload, co
   }
 
   let reservation = null;
+  let updateData = {
+    approvedById: user.id,
+    decisionNotes: payload.decisionNotes || null,
+  };
+
   if (payload.action === 'APPROVE') {
     const rsv = await createReservation(
       {
-        id: String(transfer.requestedBy),
+        id: String(transfer.requestedById),
         role: user.role,
         organizationId: String(transfer.requesterOrgId),
       },
       {
         inventoryId: String(transfer.inventoryId),
         quantity: transfer.quantity,
-        resourceTransferId: String(transfer._id),
+        resourceTransferId: String(transfer.id),
         expiresInHours: payload.expiresInHours || 24,
         notes: `Approved shared resource ${transfer.transferCode}`,
-        idempotencyKey: `transfer-approve-${transfer._id}`,
+        idempotencyKey: `transfer-approve-${transfer.id}`,
       },
       context
     );
     reservation = rsv.reservation;
-    transfer.status = RESOURCE_TRANSFER_STATUS.RESERVED;
-    transfer.reservationId = reservation._id;
-    transfer.approvedBy = user.id;
+    updateData = {
+      ...updateData,
+      status: RESOURCE_TRANSFER_STATUS.RESERVED,
+      reservationId: reservation.id,
+    };
   } else {
-    transfer.status = RESOURCE_TRANSFER_STATUS.REJECTED;
-    transfer.approvedBy = user.id;
+    updateData.status = RESOURCE_TRANSFER_STATUS.REJECTED;
   }
 
-  transfer.decisionNotes = payload.decisionNotes;
-  await transfer.save();
+  const updated = await prisma.resourceTransfer.update({
+    where: { id: transferId },
+    data: updateData,
+  });
+
+  const transferDto = toResourceTransferDto(updated);
 
   emitDomainEvent(NOTIFICATION_TYPES.RESOURCE_TRANSFER_UPDATED, {
-    transfer: transfer.toObject(),
+    transfer: transferDto,
     reservation,
-    targetOrgIds: [String(transfer.requesterOrgId), String(transfer.ownerOrgId)],
+    targetOrgIds: [String(transferDto.requesterOrgId), String(transferDto.ownerOrgId)],
   });
 
   return {
-    transfer: transfer.toObject(),
+    transfer: transferDto,
     reservation,
   };
 }

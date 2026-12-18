@@ -1,0 +1,530 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  MAINTENANCE_ENGINEER
+  SUPPLIER
+  WAREHOUSE_MANAGER
+  ADMINISTRATOR
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+  BOTH
+}
+
+enum OrgType {
+  FACTORY
+  SUPPLIER
+  WAREHOUSE
+  HYBRID
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  SUSPENDED
+}
+
+enum PartCondition {
+  NEW
+  REFURBISHED
+  SURPLUS_UNUSED
+  TESTED_USED
+}
+
+enum InventorySourceType {
+  SUPPLIER_STOCK
+  SHARED_RESOURCE
+}
+
+enum UrgencyLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum EmergencyStatus {
+  OPEN
+  QUOTED
+  RESERVED
+  DISPATCHED
+  DELIVERED
+  CLOSED
+  CANCELLED
+  EXPIRED
+}
+
+enum SupplierResponseStatus {
+  SUBMITTED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum ReservationStatus {
+  ACTIVE
+  FULFILLED
+  CANCELLED
+  EXPIRED
+}
+
+enum ResourceTransferStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  RESERVED
+  DISPATCHED
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationType {
+  EMERGENCY_REQUEST_CREATED
+  SUPPLIER_RESPONSE_SUBMITTED
+  QUOTATION_ACCEPTED
+  RESERVATION_CREATED
+  RESERVATION_CANCELLED
+  RESERVATION_FULFILLED
+  STOCK_CONFIRMED
+  DISPATCH_UPDATED
+  REQUEST_STATUS_CHANGED
+  RESOURCE_TRANSFER_REQUESTED
+  RESOURCE_TRANSFER_UPDATED
+}
+
+enum AuditStatus {
+  SUCCESS
+  FAILURE
+}
+
+model Organization {
+  id                     String             @id @default(uuid())
+  name                   String
+  slug                   String             @unique
+  type                   OrgType
+  industrySector         String             @default("General Manufacturing")
+  registrationNumber     String?
+  contactEmail           String
+  contactPhone           String
+  address                Json
+  addressCity            String             @default("")
+  addressIndustrialZone  String?
+  longitude              Float
+  latitude               Float
+  verificationStatus     VerificationStatus @default(UNVERIFIED)
+  isActive               Boolean            @default(true)
+  createdById            String?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  users                  User[]
+  supplierProfile        SupplierProfile?
+  spareParts             SparePart[]
+  inventories            Inventory[]
+  requestedEmergencies   EmergencyRequest[] @relation("RequesterOrgEmergencies")
+  acceptedEmergencies    EmergencyRequest[] @relation("AcceptedSupplierEmergencies")
+  supplierResponses      SupplierResponse[]
+  requesterReservations  Reservation[]      @relation("RequesterReservations")
+  supplierReservations   Reservation[]      @relation("SupplierReservations")
+  ownedTransfers         ResourceTransfer[] @relation("OwnerTransfers")
+  requestedTransfers     ResourceTransfer[] @relation("RequesterTransfers")
+  notifications          Notification[]
+  auditLogs              AuditLog[]
+
+  @@index([type, verificationStatus, isActive])
+  @@index([addressCity, addressIndustrialZone])
+  @@index([latitude, longitude])
+}
+
+model User {
+  id              String       @id @default(uuid())
+  name            String
+  email           String       @unique
+  passwordHash    String?
+  googleId        String?      @unique
+  authProvider    AuthProvider @default(LOCAL)
+  role            Role
+  organizationId  String?
+  phone           String?
+  jobTitle        String?
+  isActive        Boolean      @default(true)
+  lastLoginAt     DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  organization        Organization?      @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  refreshSessions     RefreshSession[]
+  fcmTokens           UserFcmToken[]
+  createdSpareParts   SparePart[]
+  createdEmergencies  EmergencyRequest[]
+  supplierResponses   SupplierResponse[]
+  reservations        Reservation[]
+  requestedTransfers  ResourceTransfer[] @relation("RequestedTransfersByUser")
+  approvedTransfers   ResourceTransfer[] @relation("ApprovedTransfersByUser")
+  notifications       Notification[]
+  auditLogs           AuditLog[]
+
+  @@index([organizationId, role])
+}
+
+model UserFcmToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String
+  platform  String   @default("web")
+  updatedAt DateTime @default(now()) @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, token])
+  @@index([token])
+}
+
+model RefreshSession {
+  id                  String    @id @default(uuid())
+  userId              String
+  tokenHash           String    @unique
+  tokenFamily         String
+  userAgent           String?
+  ipAddress           String?
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  revokedReason       String?
+  replacedByTokenHash String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tokenFamily])
+  @@index([expiresAt])
+  @@index([userId, revokedAt])
+}
+
+model SupplierProfile {
+  id                     String             @id @default(uuid())
+  organizationId         String             @unique
+  displayName            String
+  description            String?
+  contactName            String
+  contactEmail           String
+  contactPhone           String
+  emergencyPhone         String?
+  address                Json
+  addressCity            String             @default("")
+  addressIndustrialZone  String?
+  longitude              Float
+  latitude               Float
+  verificationStatus     VerificationStatus @default(UNVERIFIED)
+  verifiedAt             DateTime?
+  verifiedById           String?
+  operatingHours         Json               @default("{\"weekdays\":\"08:00-20:00\",\"saturday\":\"09:00-18:00\",\"sunday\":\"Emergency only\",\"timezone\":\"Asia/Kolkata\",\"is24x7Emergency\":false}")
+  supportedManufacturers String[]           @default([])
+  availableCategories    String[]           @default([])
+  serviceAreas           String[]           @default([])
+  maxDispatchRadiusKm    Float              @default(150)
+  averageDispatchHours   Float              @default(3)
+  reliabilityScore       Float              @default(75)
+  images                 Json               @default("[]")
+  isActive               Boolean            @default(true)
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  inventories       Inventory[]
+  supplierResponses SupplierResponse[]
+
+  @@index([verificationStatus, isActive])
+  @@index([addressCity, addressIndustrialZone])
+  @@index([latitude, longitude])
+}
+
+model SparePart {
+  id                     String   @id @default(uuid())
+  partName               String
+  partNumber             String
+  normalizedPartNumber   String
+  manufacturer           String
+  normalizedManufacturer String
+  category               String
+  machineModels          String[] @default([])
+  technicalSpecs         Json     @default("{}")
+  alternativePartNumbers String[] @default([])
+  unitOfMeasure          String   @default("UNIT")
+  description            String?
+  images                 Json     @default("[]")
+  organizationId         String?
+  createdById            String?
+  isActive               Boolean  @default(true)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  createdBy    User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  inventories  Inventory[]
+
+  @@unique([normalizedPartNumber, normalizedManufacturer])
+  @@index([category, normalizedManufacturer])
+  @@index([isActive, updatedAt])
+}
+
+model Inventory {
+  id                     String              @id @default(uuid())
+  organizationId         String
+  supplierId             String?
+  sparePartId            String
+  sourceType             InventorySourceType @default(SUPPLIER_STOCK)
+  partName               String
+  partNumber             String
+  normalizedPartNumber   String
+  manufacturer           String
+  normalizedManufacturer String
+  category               String
+  machineModels          String[]            @default([])
+  technicalSpecs         Json                @default("{}")
+  quantity               Int
+  reservedQuantity       Int                 @default(0)
+  lowStockThreshold      Int                 @default(2)
+  unitPrice              Float
+  currency               String              @default("INR")
+  warehouseName          String              @default("Primary Warehouse")
+  longitude              Float
+  latitude               Float
+  address                Json?
+  condition              PartCondition       @default(NEW)
+  isAvailable            Boolean             @default(true)
+  isActive               Boolean             @default(true)
+  lastStockConfirmedAt   DateTime            @default(now())
+  stockConfirmationCount Int                 @default(1)
+  estimatedDispatchHours Float               @default(3)
+  isSharedResource       Boolean             @default(false)
+  sharingConditions      Json?
+  images                 Json                @default("[]")
+  updatedById            String?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplier          SupplierProfile?   @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  sparePart         SparePart          @relation(fields: [sparePartId], references: [id], onDelete: Cascade)
+  supplierResponses SupplierResponse[]
+  reservations      Reservation[]
+  resourceTransfers ResourceTransfer[]
+
+  @@unique([organizationId, sparePartId, condition, isSharedResource])
+  @@index([normalizedPartNumber, isActive, isAvailable])
+  @@index([normalizedManufacturer, category, isActive])
+  @@index([isSharedResource, isActive, isAvailable])
+  @@index([organizationId, updatedAt])
+  @@index([latitude, longitude])
+}
+
+model EmergencyRequest {
+  id                       String          @id @default(uuid())
+  requestCode              String          @unique
+  requesterOrgId           String
+  createdById              String
+  title                    String
+  description              String?
+  machineModel             String?
+  partName                 String
+  partNumber               String?
+  normalizedPartNumber   String?
+  manufacturer             String?
+  category                 String?
+  technicalSpecs           Json            @default("{}")
+  requiredQuantity         Int
+  urgency                  UrgencyLevel    @default(HIGH)
+  deliveryDeadline         DateTime
+  maxDeliveryHours         Float           @default(6)
+  longitude                Float
+  latitude                 Float
+  address                  Json?
+  downtimeCostPerHour      Float           @default(0)
+  baselineProcurementHours Float           @default(24)
+  proposedProcurementHours Float           @default(4)
+  elapsedDowntimeHours     Float           @default(0)
+  estimatedRepairHours     Float           @default(2)
+  status                   EmergencyStatus @default(OPEN)
+  acceptedResponseId       String?         @unique
+  acceptedSupplierOrgId    String?
+  activeReservationId      String?         @unique
+  notifiedSupplierOrgIds   String[]        @default([])
+  dispatchDetails          Json?
+  statusHistory            Json            @default("[]")
+  images                   Json            @default("[]")
+  idempotencyKey           String?
+  expiresAt                DateTime?
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+
+  requesterOrg      Organization       @relation("RequesterOrgEmergencies", fields: [requesterOrgId], references: [id], onDelete: Cascade)
+  acceptedSupplier  Organization?      @relation("AcceptedSupplierEmergencies", fields: [acceptedSupplierOrgId], references: [id], onDelete: SetNull)
+  createdByUser     User               @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  responses         SupplierResponse[] @relation("EmergencyResponses")
+  acceptedResponse  SupplierResponse?  @relation("AcceptedResponse", fields: [acceptedResponseId], references: [id], onDelete: SetNull)
+  reservations      Reservation[]      @relation("EmergencyReservations")
+  activeReservation Reservation?       @relation("ActiveEmergencyReservation", fields: [activeReservationId], references: [id], onDelete: SetNull)
+
+  @@unique([requesterOrgId, idempotencyKey])
+  @@index([requesterOrgId, status, createdAt])
+  @@index([acceptedSupplierOrgId, status])
+  @@index([status, createdAt])
+  @@index([normalizedPartNumber])
+}
+
+model SupplierResponse {
+  id                     String                 @id @default(uuid())
+  emergencyRequestId     String
+  supplierOrgId          String
+  supplierId             String?
+  inventoryId            String?
+  respondedById          String
+  quotedUnitPrice        Float
+  currency               String                 @default("INR")
+  availableQuantity      Int
+  confirmedInStock       Boolean                @default(true)
+  estimatedDispatchHours Float
+  notes                  String?
+  status                 SupplierResponseStatus @default(SUBMITTED)
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+
+  emergencyRequest    EmergencyRequest  @relation("EmergencyResponses", fields: [emergencyRequestId], references: [id], onDelete: Cascade)
+  acceptedByEmergency EmergencyRequest? @relation("AcceptedResponse")
+  supplierOrg         Organization      @relation(fields: [supplierOrgId], references: [id], onDelete: Cascade)
+  supplier            SupplierProfile?  @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  inventory           Inventory?        @relation(fields: [inventoryId], references: [id], onDelete: SetNull)
+  respondedByUser     User              @relation(fields: [respondedById], references: [id], onDelete: Restrict)
+  reservations        Reservation[]
+
+  @@unique([emergencyRequestId, supplierOrgId])
+  @@index([status])
+  @@index([supplierOrgId])
+}
+
+model Reservation {
+  id                 String            @id @default(uuid())
+  reservationCode    String            @unique
+  inventoryId        String
+  supplierOrgId      String
+  requesterOrgId     String
+  emergencyRequestId String?
+  supplierResponseId String?
+  resourceTransferId String?
+  createdById        String
+  quantity           Int
+  unitPrice          Float
+  totalAmount        Float
+  currency           String            @default("INR")
+  status             ReservationStatus @default(ACTIVE)
+  expiresAt          DateTime
+  fulfilledAt        DateTime?
+  cancelledAt        DateTime?
+  cancellationReason String?
+  notes              String?
+  idempotencyKey     String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  inventory          Inventory         @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  supplierOrg        Organization      @relation("SupplierReservations", fields: [supplierOrgId], references: [id], onDelete: Cascade)
+  requesterOrg       Organization      @relation("RequesterReservations", fields: [requesterOrgId], references: [id], onDelete: Cascade)
+  emergencyRequest   EmergencyRequest? @relation("EmergencyReservations", fields: [emergencyRequestId], references: [id], onDelete: SetNull)
+  activeForEmergency EmergencyRequest? @relation("ActiveEmergencyReservation")
+  supplierResponse   SupplierResponse? @relation(fields: [supplierResponseId], references: [id], onDelete: SetNull)
+  resourceTransfer   ResourceTransfer? @relation("ReservationResourceTransfer")
+  createdByUser      User              @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([requesterOrgId, idempotencyKey])
+  @@index([requesterOrgId, status, createdAt])
+  @@index([supplierOrgId, status, createdAt])
+  @@index([status, expiresAt])
+  @@index([inventoryId])
+}
+
+model ResourceTransfer {
+  id                 String                 @id @default(uuid())
+  transferCode       String                 @unique
+  inventoryId        String
+  ownerOrgId         String
+  requesterOrgId     String
+  requestedById      String
+  approvedById       String?
+  reservationId      String?                @unique
+  quantity           Int
+  purpose            String
+  expectedReturnDate DateTime?
+  status             ResourceTransferStatus @default(PENDING)
+  decisionNotes      String?
+  idempotencyKey     String?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  inventory       Inventory    @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  ownerOrg        Organization @relation("OwnerTransfers", fields: [ownerOrgId], references: [id], onDelete: Cascade)
+  requesterOrg    Organization @relation("RequesterTransfers", fields: [requesterOrgId], references: [id], onDelete: Cascade)
+  requestedByUser User         @relation("RequestedTransfersByUser", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedByUser  User?        @relation("ApprovedTransfersByUser", fields: [approvedById], references: [id], onDelete: SetNull)
+  reservation     Reservation? @relation("ReservationResourceTransfer", fields: [reservationId], references: [id], onDelete: SetNull)
+
+  @@unique([requesterOrgId, idempotencyKey])
+  @@index([inventoryId])
+  @@index([ownerOrgId])
+  @@index([status])
+}
+
+model Notification {
+  id              String           @id @default(uuid())
+  recipientOrgId  String
+  recipientUserId String?
+  type            NotificationType
+  title           String
+  message         String
+  resourceType    String?
+  resourceId      String?
+  payload         Json             @default("{}")
+  isRead          Boolean          @default(false)
+  readAt          DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  recipientOrg  Organization @relation(fields: [recipientOrgId], references: [id], onDelete: Cascade)
+  recipientUser User?        @relation(fields: [recipientUserId], references: [id], onDelete: SetNull)
+
+  @@index([recipientOrgId, isRead, createdAt])
+  @@index([recipientUserId, isRead, createdAt])
+}
+
+model AuditLog {
+  id             String      @id @default(uuid())
+  actorUserId    String?
+  actorRole      String?
+  organizationId String?
+  action         String
+  resourceType   String
+  resourceId     String?
+  status         AuditStatus @default(SUCCESS)
+  metadata       Json        @default("{}")
+  ipAddress      String?
+  requestId      String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  actorUser    User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+}

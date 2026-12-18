@@ -46,3 +46,18 @@ export function normalizeLngLatInput({ longitude, latitude, lng, lat }) {
   }
   return [numLng, numLat];
 }
+
+export function getBoundingBox(coords, radiusKm = 150) {
+  if (!Array.isArray(coords) || coords.length !== 2) return null;
+  const [lng, lat] = coords;
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+  const latDelta = Number(radiusKm) / 111.0;
+  const cosLat = Math.max(0.01, Math.cos(toRadians(lat)));
+  const lngDelta = Number(radiusKm) / (111.0 * cosLat);
+  return {
+    minLat: Math.max(-90, lat - latDelta),
+    maxLat: Math.min(90, lat + latDelta),
+    minLng: Math.max(-180, lng - lngDelta),
+    maxLng: Math.min(180, lng + lngDelta),
+  };
+}

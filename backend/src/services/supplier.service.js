@@ -1,8 +1,9 @@
+import { prisma } from '../config/database.js';
 import { ERROR_CODES, ROLES, VERIFICATION_STATUS } from '../constants/index.js';
-import { SupplierProfile } from '../models/SupplierProfile.model.js';
 import { AppError } from '../utils/AppError.js';
 import { buildPaginationMeta } from '../utils/apiResponse.js';
-import { haversineDistanceKm } from '../utils/geo.js';
+import { getBoundingBox, haversineDistanceKm } from '../utils/geo.js';
+import { normalizeJsonObject, toSupplierDto } from '../utils/prismaMappers.js';
 import { recordAuditLog } from './audit.service.js';
 
 export async function listSuppliers(query) {
@@ -20,90 +21,103 @@ export async function listSuppliers(query) {
     radiusKm = 100,
   } = query;
 
-  const filter = { isActive: true };
+  const hasGeo = Number.isFinite(lng) && Number.isFinite(lat);
+  const where = { isActive: true };
 
   if (manufacturer) {
-    filter.supportedManufacturers = manufacturer.trim().toUpperCase();
+    where.supportedManufacturers = { has: manufacturer.trim().toUpperCase() };
   }
   if (category) {
-    filter.availableCategories = category.trim().toUpperCase();
+    where.availableCategories = { has: category.trim().toUpperCase() };
   }
   if (verificationStatus) {
-    filter.verificationStatus = verificationStatus;
+    where.verificationStatus = verificationStatus;
   }
   if (city) {
-    filter['address.city'] = new RegExp(`^${city.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
+    where.addressCity = { startsWith: city.trim(), mode: 'insensitive' };
   }
   if (industrialZone) {
-    filter['address.industrialZone'] = new RegExp(
-      industrialZone.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-      'i'
-    );
+    where.addressIndustrialZone = { contains: industrialZone.trim(), mode: 'insensitive' };
   }
   if (q) {
-    const safeRegex = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    filter.$or = [
-      { displayName: safeRegex },
-      { description: safeRegex },
-      { 'address.industrialZone': safeRegex },
-      { 'address.city': safeRegex },
-      { serviceAreas: safeRegex },
+    const term = q.trim();
+    where.OR = [
+      { displayName: { contains: term, mode: 'insensitive' } },
+      { description: { contains: term, mode: 'insensitive' } },
+      { addressCity: { contains: term, mode: 'insensitive' } },
+      { addressIndustrialZone: { contains: term, mode: 'insensitive' } },
+      { serviceAreas: { has: term } },
     ];
   }
 
-  const hasGeo = Number.isFinite(lng) && Number.isFinite(lat);
   if (hasGeo) {
-    filter.location = {
-      $geoWithin: {
-        $centerSphere: [[lng, lat], radiusKm / 6378.1],
-      },
-    };
+    const box = getBoundingBox([lng, lat], radiusKm);
+    where.latitude = { gte: box.minLat, lte: box.maxLat };
+    where.longitude = { gte: box.minLng, lte: box.maxLng };
   }
 
   const skip = (page - 1) * limit;
-  const [items, total] = await Promise.all([
-    SupplierProfile.find(filter)
-      .sort({ verificationStatus: -1, reliabilityScore: -1, createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .lean(),
-    SupplierProfile.countDocuments(filter),
-  ]);
-
-  const enriched = items.map((supplier) => {
-    const straightLineDistanceKm = hasGeo
-      ? haversineDistanceKm([lng, lat], supplier.location?.coordinates)
-      : null;
-    return {
-      ...supplier,
-      ...(hasGeo
-        ? {
-            straightLineDistanceKm,
-            distanceNote: 'Straight-line Haversine distance; road travel distance may vary.',
-          }
-        : {}),
-    };
-  });
 
   if (hasGeo) {
-    enriched.sort((a, b) => (a.straightLineDistanceKm ?? Infinity) - (b.straightLineDistanceKm ?? Infinity));
+    // Load bounded candidates in radius box and sort accurately by Haversine distance
+    const allInBox = await prisma.supplierProfile.findMany({ where });
+    const filtered = allInBox
+      .map((s) => {
+        const dto = toSupplierDto(s);
+        const straightLineDistanceKm = haversineDistanceKm([lng, lat], dto.location?.coordinates);
+        return {
+          ...dto,
+          straightLineDistanceKm,
+          distanceNote: 'Straight-line Haversine distance; road travel distance may vary.',
+        };
+      })
+      .filter((s) => s.straightLineDistanceKm === null || s.straightLineDistanceKm <= radiusKm)
+      .sort((a, b) => (a.straightLineDistanceKm ?? Infinity) - (b.straightLineDistanceKm ?? Infinity));
+
+    return {
+      items: filtered.slice(skip, skip + limit),
+      meta: buildPaginationMeta({ page, limit, total: filtered.length }),
+    };
   }
 
+  const [items, total] = await Promise.all([
+    prisma.supplierProfile.findMany({
+      where,
+      orderBy: [{ verificationStatus: 'desc' }, { reliabilityScore: 'desc' }, { createdAt: 'desc' }],
+      skip,
+      take: limit,
+    }),
+    prisma.supplierProfile.count({ where }),
+  ]);
+
   return {
-    items: enriched,
+    items: items.map(toSupplierDto),
     meta: buildPaginationMeta({ page, limit, total }),
   };
 }
 
 export async function getSupplierById(id) {
-  const supplier = await SupplierProfile.findById(id)
-    .populate('organizationId', 'name type verificationStatus address')
-    .lean();
+  const supplier = await prisma.supplierProfile.findUnique({
+    where: { id },
+    include: {
+      organization: {
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          verificationStatus: true,
+          address: true,
+          longitude: true,
+          latitude: true,
+        },
+      },
+    },
+  });
 
   if (!supplier || !supplier.isActive) {
     throw new AppError('Supplier profile not found', 404, ERROR_CODES.NOT_FOUND);
   }
-  return supplier;
+  return toSupplierDto(supplier);
 }
 
 export async function createSupplierProfile(user, payload, context = {}) {
@@ -123,7 +137,9 @@ export async function createSupplierProfile(user, payload, context = {}) {
     );
   }
 
-  const existing = await SupplierProfile.findOne({ organizationId: user.organizationId }).lean();
+  const existing = await prisma.supplierProfile.findUnique({
+    where: { organizationId: user.organizationId },
+  });
   if (existing) {
     throw new AppError(
       'A supplier profile already exists for this organization',
@@ -137,29 +153,41 @@ export async function createSupplierProfile(user, payload, context = {}) {
       ? payload.verificationStatus
       : VERIFICATION_STATUS.UNVERIFIED;
 
-  const supplier = await SupplierProfile.create({
-    organizationId: user.organizationId,
-    displayName: payload.displayName,
-    description: payload.description,
-    contactName: payload.contactName,
-    contactEmail: payload.contactEmail.toLowerCase(),
-    contactPhone: payload.contactPhone,
-    emergencyPhone: payload.emergencyPhone,
-    address: payload.address,
-    location: {
-      type: 'Point',
-      coordinates: [payload.coordinates.longitude, payload.coordinates.latitude],
+  const supplier = await prisma.supplierProfile.create({
+    data: {
+      organizationId: user.organizationId,
+      displayName: payload.displayName,
+      description: payload.description || null,
+      contactName: payload.contactName,
+      contactEmail: payload.contactEmail.toLowerCase(),
+      contactPhone: payload.contactPhone,
+      emergencyPhone: payload.emergencyPhone || null,
+      address: payload.address,
+      addressCity: payload.address?.city || '',
+      addressIndustrialZone: payload.address?.industrialZone || null,
+      longitude: Number(payload.coordinates.longitude),
+      latitude: Number(payload.coordinates.latitude),
+      operatingHours: payload.operatingHours || {
+        weekdays: '08:00-20:00',
+        saturday: '09:00-18:00',
+        sunday: 'Emergency only',
+        timezone: 'Asia/Kolkata',
+        is24x7Emergency: false,
+      },
+      supportedManufacturers: [
+        ...new Set((payload.supportedManufacturers || []).map((v) => String(v).trim().toUpperCase()).filter(Boolean)),
+      ],
+      availableCategories: [
+        ...new Set((payload.availableCategories || []).map((v) => String(v).trim().toUpperCase()).filter(Boolean)),
+      ],
+      serviceAreas: [...new Set((payload.serviceAreas || []).map((v) => String(v).trim()).filter(Boolean))],
+      maxDispatchRadiusKm: payload.maxDispatchRadiusKm ?? 150,
+      averageDispatchHours: payload.averageDispatchHours ?? 3,
+      images: payload.images || [],
+      verificationStatus,
+      verifiedAt: verificationStatus === VERIFICATION_STATUS.VERIFIED ? new Date() : null,
+      verifiedById: verificationStatus === VERIFICATION_STATUS.VERIFIED ? user.id : null,
     },
-    operatingHours: payload.operatingHours,
-    supportedManufacturers: payload.supportedManufacturers,
-    availableCategories: payload.availableCategories,
-    serviceAreas: payload.serviceAreas,
-    maxDispatchRadiusKm: payload.maxDispatchRadiusKm,
-    averageDispatchHours: payload.averageDispatchHours,
-    images: payload.images || [],
-    verificationStatus,
-    verifiedAt: verificationStatus === VERIFICATION_STATUS.VERIFIED ? new Date() : null,
-    verifiedBy: verificationStatus === VERIFICATION_STATUS.VERIFIED ? user.id : null,
   });
 
   await recordAuditLog({
@@ -168,16 +196,16 @@ export async function createSupplierProfile(user, payload, context = {}) {
     organizationId: user.organizationId,
     action: 'SUPPLIER_PROFILE_CREATED',
     resourceType: 'SupplierProfile',
-    resourceId: supplier._id,
+    resourceId: supplier.id,
     ipAddress: context.ipAddress,
     requestId: context.requestId,
   });
 
-  return supplier.toObject();
+  return toSupplierDto(supplier);
 }
 
 export async function updateSupplierProfile(user, supplierId, payload, context = {}) {
-  const supplier = await SupplierProfile.findById(supplierId);
+  const supplier = await prisma.supplierProfile.findUnique({ where: { id: supplierId } });
   if (!supplier) {
     throw new AppError('Supplier profile not found', 404, ERROR_CODES.NOT_FOUND);
   }
@@ -202,59 +230,74 @@ export async function updateSupplierProfile(user, supplierId, payload, context =
     );
   }
 
-  const updatableFields = [
+  const nextAddress = payload.address
+    ? { ...normalizeJsonObject(supplier.address), ...payload.address }
+    : normalizeJsonObject(supplier.address);
+
+  const data = {};
+  const scalarFields = [
     'displayName',
     'description',
     'contactName',
     'contactPhone',
     'emergencyPhone',
     'operatingHours',
-    'supportedManufacturers',
-    'availableCategories',
-    'serviceAreas',
     'maxDispatchRadiusKm',
     'averageDispatchHours',
     'images',
     'isActive',
   ];
-
-  for (const field of updatableFields) {
-    if (payload[field] !== undefined) {
-      supplier[field] = payload[field];
-    }
+  for (const field of scalarFields) {
+    if (payload[field] !== undefined) data[field] = payload[field];
+  }
+  if (payload.supportedManufacturers !== undefined) {
+    data.supportedManufacturers = [
+      ...new Set(payload.supportedManufacturers.map((v) => String(v).trim().toUpperCase()).filter(Boolean)),
+    ];
+  }
+  if (payload.availableCategories !== undefined) {
+    data.availableCategories = [
+      ...new Set(payload.availableCategories.map((v) => String(v).trim().toUpperCase()).filter(Boolean)),
+    ];
+  }
+  if (payload.serviceAreas !== undefined) {
+    data.serviceAreas = [...new Set(payload.serviceAreas.map((v) => String(v).trim()).filter(Boolean))];
   }
   if (payload.contactEmail !== undefined) {
-    supplier.contactEmail = payload.contactEmail.toLowerCase();
+    data.contactEmail = payload.contactEmail.toLowerCase();
   }
   if (payload.address) {
-    supplier.address = { ...supplier.address.toObject(), ...payload.address };
+    data.address = nextAddress;
+    data.addressCity = nextAddress.city || '';
+    data.addressIndustrialZone = nextAddress.industrialZone || null;
   }
   if (payload.coordinates) {
-    supplier.location = {
-      type: 'Point',
-      coordinates: [payload.coordinates.longitude, payload.coordinates.latitude],
-    };
+    data.longitude = Number(payload.coordinates.longitude);
+    data.latitude = Number(payload.coordinates.latitude);
   }
   if (payload.verificationStatus !== undefined && isAdmin) {
-    supplier.verificationStatus = payload.verificationStatus;
+    data.verificationStatus = payload.verificationStatus;
     if (payload.verificationStatus === VERIFICATION_STATUS.VERIFIED) {
-      supplier.verifiedAt = new Date();
-      supplier.verifiedBy = user.id;
+      data.verifiedAt = new Date();
+      data.verifiedById = user.id;
     }
   }
 
-  await supplier.save();
+  const updated = await prisma.supplierProfile.update({
+    where: { id: supplierId },
+    data,
+  });
 
   await recordAuditLog({
     actorUserId: user.id,
     actorRole: user.role,
-    organizationId: supplier.organizationId,
+    organizationId: user.organizationId,
     action: 'SUPPLIER_PROFILE_UPDATED',
     resourceType: 'SupplierProfile',
-    resourceId: supplier._id,
+    resourceId: updated.id,
     ipAddress: context.ipAddress,
     requestId: context.requestId,
   });
 
-  return supplier.toObject();
+  return toSupplierDto(updated);
 }

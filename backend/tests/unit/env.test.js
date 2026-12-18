@@ -10,7 +10,7 @@ describe('validateEnv', () => {
     expect(config.allowedOrigins).toEqual(['http://localhost:5173']);
   });
 
-  it('rejects missing MONGODB_URI and short secrets in production', () => {
+  it('rejects missing DATABASE_URL, invalid scheme, and short secrets in production', () => {
     expect(() =>
       validateEnv({
         NODE_ENV: 'production',
@@ -18,12 +18,19 @@ describe('validateEnv', () => {
         JWT_REFRESH_SECRET: 'short',
       })
     ).toThrow(/Environment validation failed/);
+
+    expect(() =>
+      validateEnv({
+        NODE_ENV: 'development',
+        DATABASE_URL: 'mongodb://localhost:27017/uptimegrid',
+      })
+    ).toThrow(/postgres/i);
   });
 
-  it('parses comma-separated CLIENT_URL origins', () => {
+  it('parses comma-separated CLIENT_URL origins and trims trailing slashes', () => {
     const config = validateEnv({
       NODE_ENV: 'development',
-      CLIENT_URL: 'http://localhost:5173, https://uptimegrid.example.com',
+      CLIENT_URL: 'http://localhost:5173/, https://uptimegrid.example.com/',
     });
     expect(config.allowedOrigins).toEqual([
       'http://localhost:5173',

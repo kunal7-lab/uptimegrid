@@ -56,6 +56,33 @@ export function errorHandler(err, req, res, _next) {
       field,
       message: 'Already exists',
     }));
+  } else if (err?.code === 'P2002') {
+    statusCode = 409;
+    code = ERROR_CODES.CONFLICT;
+    const targetFields = Array.isArray(err?.meta?.target) ? err.meta.target : [];
+    message = targetFields.length
+      ? `Duplicate value for ${targetFields.join(', ')}`
+      : 'Resource already exists';
+    details = targetFields.map((field) => ({
+      field: String(field),
+      message: 'Already exists',
+    }));
+  } else if (err?.code === 'P2025') {
+    statusCode = 404;
+    code = ERROR_CODES.NOT_FOUND;
+    message = 'Requested resource was not found';
+  } else if (err?.code === 'P2003') {
+    statusCode = 400;
+    code = ERROR_CODES.BAD_REQUEST;
+    message = 'Referenced parent record does not exist';
+  } else if (
+    err?.name === 'PrismaClientInitializationError' ||
+    ['P1001', 'P1002', 'P1008', 'P1017', 'P2024'].includes(err?.code) ||
+    /Can't reach database server|Connection timed out|database is not connected/i.test(String(err?.message || ''))
+  ) {
+    statusCode = 503;
+    code = ERROR_CODES.SERVICE_UNAVAILABLE;
+    message = 'Database service is temporarily unavailable';
   } else if (err?.name === 'MulterError') {
     statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
     code = ERROR_CODES.BAD_REQUEST;

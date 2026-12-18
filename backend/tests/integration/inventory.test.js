@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
-import { User } from '../../src/models/User.model.js';
-import { Inventory } from '../../src/models/Inventory.model.js';
+import { prisma } from '../../src/config/database.js';
 import { signAccessToken } from '../../src/utils/jwt.js';
 import { ROLES } from '../../src/constants/index.js';
 
@@ -15,15 +14,13 @@ describe('Inventory API & CSV upload safeguards', () => {
 
   function mockUser(role = ROLES.SUPPLIER, orgId = '507f1f77bcf86cd799439012') {
     const userId = '507f1f77bcf86cd799439011';
-    vi.spyOn(User, 'findById').mockReturnValue({
-      lean: vi.fn().mockResolvedValue({
-        _id: userId,
-        name: 'Warehouse Lead',
-        email: 'lead@nagpur.in',
-        role,
-        organizationId: orgId,
-        isActive: true,
-      }),
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({
+      id: userId,
+      name: 'Warehouse Lead',
+      email: 'lead@nagpur.in',
+      role,
+      organizationId: orgId,
+      isActive: true,
     });
     return signAccessToken({ userId, role, organizationId: orgId });
   }
@@ -32,8 +29,8 @@ describe('Inventory API & CSV upload safeguards', () => {
     const token = mockUser(ROLES.SUPPLIER, '507f1f77bcf86cd799439012');
     const invId = '507f1f77bcf86cd799439088';
 
-    vi.spyOn(Inventory, 'findById').mockResolvedValue({
-      _id: invId,
+    vi.spyOn(prisma.inventory, 'findUnique').mockResolvedValue({
+      id: invId,
       organizationId: '507f1f77bcf86cd799439012',
       quantity: 10,
       reservedQuantity: 4,
@@ -52,8 +49,8 @@ describe('Inventory API & CSV upload safeguards', () => {
     const token = mockUser(ROLES.SUPPLIER, '507f1f77bcf86cd799439012');
     const invId = '507f1f77bcf86cd799439088';
 
-    vi.spyOn(Inventory, 'findById').mockResolvedValue({
-      _id: invId,
+    vi.spyOn(prisma.inventory, 'findUnique').mockResolvedValue({
+      id: invId,
       organizationId: '507f1f77bcf86cd799439099',
       reservedQuantity: 0,
     });

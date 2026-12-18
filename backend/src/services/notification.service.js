@@ -1,9 +1,9 @@
+import { prisma } from '../config/database.js';
 import { ERROR_CODES } from '../constants/index.js';
-import { Notification } from '../models/Notification.model.js';
-import { User } from '../models/User.model.js';
 import { AppError } from '../utils/AppError.js';
 import { buildPaginationMeta } from '../utils/apiResponse.js';
 import { logger } from '../utils/logger.js';
+import { toNotificationDto } from '../utils/prismaMappers.js';
 
 export async function createNotificationsForOrgs({
   targetOrgIds = [],
@@ -18,18 +18,22 @@ export async function createNotificationsForOrgs({
   if (uniqueOrgs.length === 0) return [];
 
   try {
-    const docs = await Notification.insertMany(
-      uniqueOrgs.map((orgId) => ({
-        recipientOrgId: orgId,
-        type,
-        title,
-        message,
-        resourceType,
-        resourceId: resourceId ? String(resourceId) : null,
-        payload,
-      }))
+    const created = await Promise.all(
+      uniqueOrgs.map((orgId) =>
+        prisma.notification.create({
+          data: {
+            recipientOrgId: orgId,
+            type,
+            title,
+            message,
+            resourceType: resourceType || null,
+            resourceId: resourceId ? String(resourceId) : null,
+            payload: payload || {},
+          },
+        })
+      )
     );
-    return docs.map((d) => (typeof d.toObject === 'function' ? d.toObject() : d));
+    return created.map(toNotificationDto);
   } catch (err) {
     logger.warn('Failed to persist notifications', { type, error: err?.message });
     return [];
@@ -42,23 +46,32 @@ export async function listNotifications(user, query) {
   }
 
   const { page = 1, limit = 20, unreadOnly } = query;
-  const filter = {
+  const where = {
     recipientOrgId: user.organizationId,
-    $or: [{ recipientUserId: null }, { recipientUserId: user.id }],
+    OR: [{ recipientUserId: null }, { recipientUserId: user.id }],
+    ...(unreadOnly ? { isRead: false } : {}),
   };
-  if (unreadOnly) {
-    filter.isRead = false;
-  }
 
   const skip = (page - 1) * limit;
   const [items, total, unreadCount] = await Promise.all([
-    Notification.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
-    Notification.countDocuments(filter),
-    Notification.countDocuments({ ...filter, isRead: false }),
+    prisma.notification.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take: limit,
+    }),
+    prisma.notification.count({ where }),
+    prisma.notification.count({
+      where: {
+        recipientOrgId: user.organizationId,
+        OR: [{ recipientUserId: null }, { recipientUserId: user.id }],
+        isRead: false,
+      },
+    }),
   ]);
 
   return {
-    items,
+    items: items.map(toNotificationDto),
     unreadCount,
     meta: buildPaginationMeta({ page, limit, total }),
   };
@@ -69,21 +82,23 @@ export async function markNotificationAsRead(user, notificationId) {
     throw new AppError('Organization membership required', 403, ERROR_CODES.FORBIDDEN);
   }
 
-  const updated = await Notification.findOneAndUpdate(
-    {
-      _id: notificationId,
+  const existing = await prisma.notification.findFirst({
+    where: {
+      id: notificationId,
       recipientOrgId: user.organizationId,
     },
-    {
-      $set: { isRead: true, readAt: new Date() },
-    },
-    { new: true }
-  ).lean();
+  });
 
-  if (!updated) {
+  if (!existing) {
     throw new AppError('Notification not found', 404, ERROR_CODES.NOT_FOUND);
   }
-  return updated;
+
+  const updated = await prisma.notification.update({
+    where: { id: existing.id },
+    data: { isRead: true, readAt: new Date() },
+  });
+
+  return toNotificationDto(updated);
 }
 
 export async function markAllNotificationsAsRead(user) {
@@ -91,43 +106,52 @@ export async function markAllNotificationsAsRead(user) {
     throw new AppError('Organization membership required', 403, ERROR_CODES.FORBIDDEN);
   }
 
-  const result = await Notification.updateMany(
-    {
+  const result = await prisma.notification.updateMany({
+    where: {
       recipientOrgId: user.organizationId,
       isRead: false,
     },
-    {
-      $set: { isRead: true, readAt: new Date() },
-    }
-  );
+    data: { isRead: true, readAt: new Date() },
+  });
 
   return {
-    modifiedCount: result.modifiedCount || 0,
+    modifiedCount: result.count || 0,
   };
 }
 
 export async function registerUserFcmToken(userId, { token, platform = 'web' }) {
-  const user = await User.findById(userId).select('+fcmTokens');
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
   if (!user) {
     throw new AppError('User not found', 404, ERROR_CODES.NOT_FOUND);
   }
 
   const cleaned = String(token).trim();
-  const remaining = (user.fcmTokens || []).filter((item) => item.token !== cleaned);
-  remaining.push({ token: cleaned, platform, updatedAt: new Date() });
+  await prisma.userFcmToken.upsert({
+    where: { userId_token: { userId, token: cleaned } },
+    create: { userId, token: cleaned, platform },
+    update: { platform, updatedAt: new Date() },
+  });
 
   // Retain at most 10 active device tokens per user
-  user.fcmTokens = remaining.slice(-10);
-  await user.save();
+  const allTokens = await prisma.userFcmToken.findMany({
+    where: { userId },
+    orderBy: { updatedAt: 'desc' },
+    select: { id: true },
+  });
+  if (allTokens.length > 10) {
+    const staleIds = allTokens.slice(10).map((t) => t.id);
+    await prisma.userFcmToken.deleteMany({ where: { id: { in: staleIds } } });
+  }
 
-  return { registered: true, tokenCount: user.fcmTokens.length };
+  return { registered: true, tokenCount: Math.min(allTokens.length, 10) };
 }
 
 export async function unregisterUserFcmToken(userId, token) {
-  const cleaned = String(token).trim();
-  await User.updateOne(
-    { _id: userId },
-    { $pull: { fcmTokens: { token: cleaned } } }
-  );
+  const cleaned = String(token || '').trim();
+  if (!cleaned) return { unregistered: false };
+
+  await prisma.userFcmToken.deleteMany({
+    where: { userId, token: cleaned },
+  });
   return { unregistered: true };
 }

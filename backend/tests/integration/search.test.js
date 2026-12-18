@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
-import { Inventory } from '../../src/models/Inventory.model.js';
-import { SparePart } from '../../src/models/SparePart.model.js';
+import { prisma } from '../../src/config/database.js';
 import { VERIFICATION_STATUS } from '../../src/constants/index.js';
 
 describe('Intelligent Search & Extraction Endpoints', () => {
@@ -29,17 +28,13 @@ describe('Intelligent Search & Extraction Endpoints', () => {
   });
 
   it('POST /api/search separates exactMatches, potentialMatches, and alternativeParts', async () => {
-    vi.spyOn(SparePart, 'find').mockReturnValue({
-      select: () => ({
-        lean: vi.fn().mockResolvedValue([
-          { normalizedPartNumber: 'SKF62052Z', alternativePartNumbers: ['FAG-6205-2ZR'] },
-        ]),
-      }),
-    });
+    vi.spyOn(prisma.sparePart, 'findMany').mockResolvedValue([
+      { normalizedPartNumber: 'SKF62052Z', alternativePartNumbers: ['FAG-6205-2ZR'] },
+    ]);
 
     const mockCandidates = [
       {
-        _id: '507f1f77bcf86cd799439001',
+        id: '507f1f77bcf86cd799439001',
         sparePartId: '507f1f77bcf86cd799439101',
         organizationId: '507f1f77bcf86cd799439201',
         partName: 'Deep Groove Ball Bearing 6205-2Z',
@@ -48,21 +43,30 @@ describe('Intelligent Search & Extraction Endpoints', () => {
         manufacturer: 'SKF',
         normalizedManufacturer: 'SKF',
         category: 'BEARINGS',
+        machineModels: [],
+        technicalSpecs: {},
         quantity: 12,
         reservedQuantity: 2,
         isAvailable: true,
         estimatedDispatchHours: 2,
         lastStockConfirmedAt: new Date(),
         stockConfirmationCount: 4,
-        warehouseLocation: { type: 'Point', coordinates: [78.9942, 21.1165] },
-        supplierId: {
-          _id: '507f1f77bcf86cd799439301',
+        longitude: 78.9942,
+        latitude: 21.1165,
+        images: [],
+        supplier: {
+          id: '507f1f77bcf86cd799439301',
           displayName: 'Hingna Bearings Co.',
           verificationStatus: VERIFICATION_STATUS.VERIFIED,
+          averageDispatchHours: 2,
+          reliabilityScore: 92,
+          address: {},
+          longitude: 78.9942,
+          latitude: 21.1165,
         },
       },
       {
-        _id: '507f1f77bcf86cd799439002',
+        id: '507f1f77bcf86cd799439002',
         sparePartId: '507f1f77bcf86cd799439102',
         organizationId: '507f1f77bcf86cd799439202',
         partName: 'Ball Bearing 6205 Open Type',
@@ -71,21 +75,30 @@ describe('Intelligent Search & Extraction Endpoints', () => {
         manufacturer: 'SKF',
         normalizedManufacturer: 'SKF',
         category: 'BEARINGS',
+        machineModels: [],
+        technicalSpecs: {},
         quantity: 5,
         reservedQuantity: 0,
         isAvailable: true,
         estimatedDispatchHours: 3,
         lastStockConfirmedAt: new Date(),
         stockConfirmationCount: 2,
-        warehouseLocation: { type: 'Point', coordinates: [79.0488, 21.0537] },
-        supplierId: {
-          _id: '507f1f77bcf86cd799439302',
+        longitude: 79.0488,
+        latitude: 21.0537,
+        images: [],
+        supplier: {
+          id: '507f1f77bcf86cd799439302',
           displayName: 'MIHAN Industrial Supply',
           verificationStatus: VERIFICATION_STATUS.VERIFIED,
+          averageDispatchHours: 3,
+          reliabilityScore: 88,
+          address: {},
+          longitude: 79.0488,
+          latitude: 21.0537,
         },
       },
       {
-        _id: '507f1f77bcf86cd799439003',
+        id: '507f1f77bcf86cd799439003',
         sparePartId: '507f1f77bcf86cd799439103',
         organizationId: '507f1f77bcf86cd799439203',
         partName: 'FAG Ball Bearing 6205-2ZR',
@@ -94,28 +107,31 @@ describe('Intelligent Search & Extraction Endpoints', () => {
         manufacturer: 'FAG',
         normalizedManufacturer: 'FAG',
         category: 'BEARINGS',
+        machineModels: [],
+        technicalSpecs: {},
         quantity: 6,
         reservedQuantity: 0,
         isAvailable: true,
         estimatedDispatchHours: 4,
         lastStockConfirmedAt: new Date(),
         stockConfirmationCount: 1,
-        warehouseLocation: { type: 'Point', coordinates: [78.9612, 20.9278] },
-        supplierId: {
-          _id: '507f1f77bcf86cd799439303',
+        longitude: 78.9612,
+        latitude: 20.9278,
+        images: [],
+        supplier: {
+          id: '507f1f77bcf86cd799439303',
           displayName: 'Butibori Engineering Depot',
           verificationStatus: VERIFICATION_STATUS.UNVERIFIED,
+          averageDispatchHours: 4,
+          reliabilityScore: 70,
+          address: {},
+          longitude: 78.9612,
+          latitude: 20.9278,
         },
       },
     ];
 
-    vi.spyOn(Inventory, 'find').mockReturnValue({
-      populate: () => ({
-        limit: () => ({
-          lean: vi.fn().mockResolvedValue(mockCandidates),
-        }),
-      }),
-    });
+    vi.spyOn(prisma.inventory, 'findMany').mockResolvedValue(mockCandidates);
 
     const res = await request(app)
       .post('/api/search')

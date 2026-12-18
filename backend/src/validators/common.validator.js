@@ -1,9 +1,16 @@
 import { z } from 'zod';
 
+export const ENTITY_ID_REGEX =
+  /^(?:[a-fA-F0-9]{24}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|c[a-z0-9]{20,})$/;
+
+export function isValidEntityId(value) {
+  return ENTITY_ID_REGEX.test(String(value || '').trim());
+}
+
 export const objectIdSchema = z
   .string()
   .trim()
-  .regex(/^[a-fA-F0-9]{24}$/, 'Invalid MongoDB ObjectId');
+  .regex(ENTITY_ID_REGEX, 'Invalid resource identifier');
 
 export const idParamSchema = z.object({
   id: objectIdSchema,

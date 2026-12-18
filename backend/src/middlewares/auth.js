@@ -1,5 +1,5 @@
+import { prisma } from '../config/database.js';
 import { ERROR_CODES } from '../constants/index.js';
-import { User } from '../models/User.model.js';
 import { AppError } from '../utils/AppError.js';
 import { verifyAccessToken } from '../utils/jwt.js';
 
@@ -15,14 +15,24 @@ export async function authenticate(req, _res, next) {
   }
 
   const payload = verifyAccessToken(token);
-  const user = await User.findById(payload.sub).lean();
+  const user = await prisma.user.findUnique({
+    where: { id: payload.sub },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      organizationId: true,
+      isActive: true,
+    },
+  });
 
   if (!user || !user.isActive) {
     return next(new AppError('Account is inactive or not found', 401, ERROR_CODES.UNAUTHORIZED));
   }
 
   req.user = {
-    id: String(user._id),
+    id: String(user.id),
     name: user.name,
     email: user.email,
     role: user.role,

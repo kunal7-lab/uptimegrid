@@ -1,12 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
-import { User } from '../../src/models/User.model.js';
-import { Inventory } from '../../src/models/Inventory.model.js';
-import { Reservation } from '../../src/models/Reservation.model.js';
-import { EmergencyRequest } from '../../src/models/EmergencyRequest.model.js';
-import { SupplierResponse } from '../../src/models/SupplierResponse.model.js';
-import { AuditLog } from '../../src/models/AuditLog.model.js';
+import { prisma } from '../../src/config/database.js';
 import { signAccessToken } from '../../src/utils/jwt.js';
 import { EMERGENCY_STATUS, ROLES } from '../../src/constants/index.js';
 
@@ -18,27 +13,25 @@ describe('Reservation Concurrency, Idempotency & Emergency Workflow Guards', () 
   });
 
   function mockAuth(userId, orgId, role = ROLES.MAINTENANCE_ENGINEER) {
-    vi.spyOn(User, 'findById').mockReturnValue({
-      lean: vi.fn().mockResolvedValue({
-        _id: userId,
-        name: 'Plant Engineer',
-        email: 'eng@nagpur.in',
-        role,
-        organizationId: orgId,
-        isActive: true,
-      }),
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({
+      id: userId,
+      name: 'Plant Engineer',
+      email: 'eng@nagpur.in',
+      role,
+      organizationId: orgId,
+      isActive: true,
     });
     return signAccessToken({ userId, role, organizationId: orgId });
   }
 
-  it('prevents overselling under simultaneous reservation attempts', async () => {
+  it('prevents overselling under simultaneous reservation attempts and rolls back failed transactions', async () => {
     const invId = '507f1f77bcf86cd799439050';
     const supplierOrgId = '507f1f77bcf86cd799439099';
     const tokenA = mockAuth('507f1f77bcf86cd799439011', '507f1f77bcf86cd799439012');
 
-    // Stateful atomic in-memory simulation of MongoDB single-doc write lock
+    // Stateful atomic simulation of PostgreSQL row-level lock & ACID rollback inside prisma.$transaction
     const inventoryState = {
-      _id: invId,
+      id: invId,
       organizationId: supplierOrgId,
       quantity: 4,
       reservedQuantity: 0,
@@ -48,35 +41,50 @@ describe('Reservation Concurrency, Idempotency & Emergency Workflow Guards', () 
       isAvailable: true,
     };
 
-    vi.spyOn(Inventory, 'findOneAndUpdate').mockImplementation(async (filter, update) => {
-      const requestedQty = update?.$inc?.reservedQuantity || 0;
-      const available = inventoryState.quantity - inventoryState.reservedQuantity;
-      if (
-        String(filter._id) === invId &&
-        inventoryState.isActive &&
-        inventoryState.isAvailable &&
-        available >= requestedQty
-      ) {
-        inventoryState.reservedQuantity += requestedQty;
-        return { ...inventoryState };
-      }
-      return null;
-    });
-    vi.spyOn(Inventory, 'findById').mockReturnValue({
-      lean: vi.fn().mockImplementation(async () => ({ ...inventoryState })),
-    });
-    vi.spyOn(Inventory, 'updateOne').mockResolvedValue({ modifiedCount: 1 });
-    vi.spyOn(Reservation, 'findOne').mockReturnValue({ lean: vi.fn().mockResolvedValue(null) });
-    vi.spyOn(Reservation, 'create').mockImplementation(async (docs) =>
-      docs.map((d, i) => ({
-        ...d,
-        _id: `507f1f77bcf86cd79943920${i}`,
-        toObject() {
-          return { ...this };
+    let rsvCounter = 0;
+    vi.spyOn(prisma, '$transaction').mockImplementation(async (callback) => {
+      const snapshot = { ...inventoryState };
+      const tx = {
+        $queryRaw: async (_strings, qty, _qty2, targetId) => {
+          const requestedQty = Number(qty || 0);
+          const available = inventoryState.quantity - inventoryState.reservedQuantity;
+          if (
+            String(targetId) === invId &&
+            inventoryState.isActive &&
+            inventoryState.isAvailable &&
+            available >= requestedQty
+          ) {
+            inventoryState.reservedQuantity += requestedQty;
+            inventoryState.isAvailable =
+              inventoryState.quantity - inventoryState.reservedQuantity > 0;
+            return [{ ...inventoryState }];
+          }
+          return [];
         },
-      }))
-    );
-    vi.spyOn(AuditLog, 'create').mockResolvedValue({});
+        inventory: {
+          findUnique: async () => ({ ...inventoryState }),
+        },
+        reservation: {
+          create: async ({ data }) => ({
+            ...data,
+            id: `507f1f77bcf86cd79943920${rsvCounter++}`,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          }),
+          findUnique: async () => null,
+        },
+      };
+
+      try {
+        return await callback(tx);
+      } catch (err) {
+        Object.assign(inventoryState, snapshot);
+        throw err;
+      }
+    });
+
+    vi.spyOn(prisma.reservation, 'findUnique').mockResolvedValue(null);
+    vi.spyOn(prisma.auditLog, 'create').mockResolvedValue({});
 
     // Two concurrent factories request 3 units each from 4 available units
     const [res1, res2] = await Promise.all([
@@ -98,12 +106,57 @@ describe('Reservation Concurrency, Idempotency & Emergency Workflow Guards', () 
     expect(failed.body.error.code).toBe('INSUFFICIENT_STOCK');
   });
 
+  it('rolls back inventory reservation increment cleanly if reservation insert throws', async () => {
+    const invId = '507f1f77bcf86cd799439051';
+    const token = mockAuth('507f1f77bcf86cd799439011', '507f1f77bcf86cd799439012');
+
+    const inventoryState = {
+      id: invId,
+      organizationId: '507f1f77bcf86cd799439099',
+      quantity: 5,
+      reservedQuantity: 0,
+      unitPrice: 250,
+      currency: 'INR',
+      isActive: true,
+      isAvailable: true,
+    };
+
+    vi.spyOn(prisma, '$transaction').mockImplementation(async (callback) => {
+      const snapshot = { ...inventoryState };
+      const tx = {
+        $queryRaw: async (_strings, qty) => {
+          inventoryState.reservedQuantity += Number(qty);
+          return [{ ...inventoryState }];
+        },
+        reservation: {
+          create: async () => {
+            throw new Error('Simulated PostgreSQL constraint failure');
+          },
+        },
+      };
+      try {
+        return await callback(tx);
+      } catch (err) {
+        Object.assign(inventoryState, snapshot);
+        throw err;
+      }
+    });
+
+    const res = await request(app)
+      .post('/api/reservations')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ inventoryId: invId, quantity: 2 });
+
+    expect(res.status).toBe(500);
+    expect(inventoryState.reservedQuantity).toBe(0);
+  });
+
   it('returns existing reservation idempotently when Idempotency-Key repeats', async () => {
     const orgId = '507f1f77bcf86cd799439012';
     const token = mockAuth('507f1f77bcf86cd799439011', orgId);
 
     const existingRsv = {
-      _id: '507f1f77bcf86cd799439300',
+      id: '507f1f77bcf86cd799439300',
       reservationCode: 'RSV-20261218-ABC123',
       inventoryId: '507f1f77bcf86cd799439050',
       requesterOrgId: orgId,
@@ -111,10 +164,8 @@ describe('Reservation Concurrency, Idempotency & Emergency Workflow Guards', () 
       status: 'ACTIVE',
     };
 
-    const invSpy = vi.spyOn(Inventory, 'findOneAndUpdate');
-    vi.spyOn(Reservation, 'findOne').mockReturnValue({
-      lean: vi.fn().mockResolvedValue(existingRsv),
-    });
+    const txSpy = vi.spyOn(prisma, '$transaction');
+    vi.spyOn(prisma.reservation, 'findUnique').mockResolvedValue(existingRsv);
 
     const res = await request(app)
       .post('/api/reservations')
@@ -125,7 +176,7 @@ describe('Reservation Concurrency, Idempotency & Emergency Workflow Guards', () 
     expect(res.status).toBe(200);
     expect(res.body.meta.idempotentReplay).toBe(true);
     expect(res.body.data.reservation.reservationCode).toBe('RSV-20261218-ABC123');
-    expect(invSpy).not.toHaveBeenCalled();
+    expect(txSpy).not.toHaveBeenCalled();
   });
 
   it('rejects duplicate quotation acceptance on an already RESERVED emergency request', async () => {
@@ -133,13 +184,11 @@ describe('Reservation Concurrency, Idempotency & Emergency Workflow Guards', () 
     const token = mockAuth('507f1f77bcf86cd799439011', orgId);
     const reqId = '507f1f77bcf86cd799439400';
 
-    vi.spyOn(EmergencyRequest, 'findById').mockReturnValue({
-      lean: vi.fn().mockResolvedValue({
-        _id: reqId,
-        requesterOrgId: orgId,
-        status: EMERGENCY_STATUS.RESERVED,
-        acceptedResponseId: '507f1f77bcf86cd799439401',
-      }),
+    vi.spyOn(prisma.emergencyRequest, 'findUnique').mockResolvedValue({
+      id: reqId,
+      requesterOrgId: orgId,
+      status: EMERGENCY_STATUS.RESERVED,
+      acceptedResponseId: '507f1f77bcf86cd799439401',
     });
 
     const res = await request(app)
@@ -156,12 +205,12 @@ describe('Reservation Concurrency, Idempotency & Emergency Workflow Guards', () 
     const token = mockAuth('507f1f77bcf86cd799439015', supplierOrgId, ROLES.SUPPLIER);
     const reqId = '507f1f77bcf86cd799439400';
 
-    vi.spyOn(EmergencyRequest, 'findById').mockResolvedValue({
-      _id: reqId,
+    vi.spyOn(prisma.emergencyRequest, 'findUnique').mockResolvedValue({
+      id: reqId,
       requesterOrgId: '507f1f77bcf86cd799439012',
       status: EMERGENCY_STATUS.CLOSED,
     });
-    vi.spyOn(SupplierResponse, 'findOne').mockReturnValue({ lean: vi.fn().mockResolvedValue(null) });
+    vi.spyOn(prisma.supplierResponse, 'findUnique').mockResolvedValue(null);
 
     const res = await request(app)
       .post(`/api/requests/${reqId}/respond`)

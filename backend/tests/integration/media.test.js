@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
-import { SparePart } from '../../src/models/SparePart.model.js';
-import { User } from '../../src/models/User.model.js';
+import { prisma } from '../../src/config/database.js';
 import { signAccessToken } from '../../src/utils/jwt.js';
 import { ROLES } from '../../src/constants/index.js';
 
@@ -15,15 +14,13 @@ describe('Media Upload & Deletion API Security', () => {
 
   function mockUser(role = ROLES.SUPPLIER, orgId = '507f1f77bcf86cd799439012') {
     const userId = '507f1f77bcf86cd799439011';
-    vi.spyOn(User, 'findById').mockReturnValue({
-      lean: vi.fn().mockResolvedValue({
-        _id: userId,
-        name: 'Operator',
-        email: 'op@nagpur.in',
-        role,
-        organizationId: orgId,
-        isActive: true,
-      }),
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({
+      id: userId,
+      name: 'Operator',
+      email: 'op@nagpur.in',
+      role,
+      organizationId: orgId,
+      isActive: true,
     });
     return signAccessToken({ userId, role, organizationId: orgId });
   }
@@ -75,11 +72,10 @@ describe('Media Upload & Deletion API Security', () => {
 
   it('blocks non-admin upload and PATCH images mutations on shared SparePart with organizationId=null', async () => {
     const token = mockUser(ROLES.SUPPLIER, '507f1f77bcf86cd799439012');
-    vi.spyOn(SparePart, 'findById').mockResolvedValue({
-      _id: '507f1f77bcf86cd799439055',
+    vi.spyOn(prisma.sparePart, 'findUnique').mockResolvedValue({
+      id: '507f1f77bcf86cd799439055',
       organizationId: null,
       images: [],
-      save: vi.fn(),
     });
 
     const pngBuffer = Buffer.from([

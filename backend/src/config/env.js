@@ -22,9 +22,8 @@ const envSchema = z
     PORT: z.coerce.number().int().min(1).max(65535).default(5000),
     API_VERSION: z.string().trim().min(1).default('v1'),
     LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
-    MONGODB_URI: z.string().trim().optional().default(''),
-    MONGO_SUPPORTS_TRANSACTIONS: booleanString.optional().default(false),
-    MONGO_DNS_SERVERS: z.string().trim().optional().default(''),
+    DATABASE_URL: z.string().trim().optional().default(''),
+    DIRECT_URL: z.string().trim().optional().default(''),
     JWT_SECRET: z.string().optional().default(''),
     JWT_REFRESH_SECRET: z.string().optional().default(''),
     JWT_ACCESS_EXPIRES_IN: z.string().trim().min(1).default('15m'),
@@ -47,12 +46,19 @@ const envSchema = z
     FIREBASE_PRIVATE_KEY: z.string().trim().optional().default(''),
   })
   .superRefine((data, ctx) => {
+    if (data.DATABASE_URL && !/^postgres(?:ql)?:\/\//i.test(data.DATABASE_URL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DATABASE_URL'],
+        message: 'DATABASE_URL must be a valid postgres:// or postgresql:// connection string',
+      });
+    }
     if (data.NODE_ENV === 'production') {
-      if (!data.MONGODB_URI) {
+      if (!data.DATABASE_URL) {
         ctx.addIssue({
           code: 'custom',
-          path: ['MONGODB_URI'],
-          message: 'MONGODB_URI is required in production',
+          path: ['DATABASE_URL'],
+          message: 'DATABASE_URL is required in production',
         });
       }
       if (!data.JWT_SECRET || data.JWT_SECRET.length < 32) {
@@ -89,11 +95,7 @@ export function validateEnv(rawEnv = process.env) {
   const fallbackRefresh = data.NODE_ENV === 'test' ? 'test-refresh-secret-key-minimum-32-chars' : 'dev-only-refresh-secret-do-not-use-in-prod';
 
   const allowedOrigins = data.CLIENT_URL.split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
-  const mongoDnsServers = data.MONGO_DNS_SERVERS.split(',')
-    .map((ip) => ip.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   return Object.freeze({
@@ -103,7 +105,6 @@ export function validateEnv(rawEnv = process.env) {
     isProduction: data.NODE_ENV === 'production',
     isTest: data.NODE_ENV === 'test',
     allowedOrigins,
-    mongoDnsServers,
   });
 }
 

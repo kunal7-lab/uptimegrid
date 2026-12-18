@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { prisma } from '../../src/config/database.js';
 import { ROLES } from '../../src/constants/index.js';
-import { AuditLog } from '../../src/models/AuditLog.model.js';
-import { SparePart } from '../../src/models/SparePart.model.js';
 import {
   assertAssetOwnership,
   assertCategoryRolePermission,
@@ -138,14 +137,19 @@ describe('Cloudinary Security, Validation & Service Layer', () => {
   });
 
   it('blocks non-admin modification of SparePart images when organizationId is null', async () => {
-    vi.spyOn(AuditLog, 'create').mockResolvedValue({});
+    vi.spyOn(prisma.auditLog, 'create').mockResolvedValue({});
     const partDoc = {
-      _id: 'part-global-1',
+      id: 'part-global-1',
       organizationId: null,
-      images: [{ publicId: 'uptimegrid/spare_part/admin/asset1', url: 'https://res.cloudinary.com/demo/image/upload/v1/uptimegrid/spare_part/admin/asset1.png' }],
-      save: vi.fn().mockResolvedValue(true),
+      images: [
+        {
+          publicId: 'uptimegrid/spare_part/admin/asset1',
+          url: 'https://res.cloudinary.com/demo/image/upload/v1/uptimegrid/spare_part/admin/asset1.png',
+        },
+      ],
     };
-    vi.spyOn(SparePart, 'findById').mockResolvedValue(partDoc);
+    vi.spyOn(prisma.sparePart, 'findUnique').mockResolvedValue(partDoc);
+    const updatePartSpy = vi.spyOn(prisma.sparePart, 'update').mockResolvedValue(partDoc);
 
     const mockClient = {
       uploader: {
@@ -177,7 +181,6 @@ describe('Cloudinary Security, Validation & Service Layer', () => {
       )
     ).rejects.toThrow(/permission to modify this spare part/i);
 
-    // MAINTENANCE_ENGINEER cannot attach to any catalog SparePart
     await expect(
       uploadIndustrialImage(
         { id: 'u-eng', role: ROLES.MAINTENANCE_ENGINEER, organizationId: 'org-1' },
@@ -188,7 +191,6 @@ describe('Cloudinary Security, Validation & Service Layer', () => {
       )
     ).rejects.toThrow(/not authorized/i);
 
-    // Administrator is permitted for shared catalog SparePart (organizationId: null)
     const adminRes = await uploadIndustrialImage(
       { id: 'u-admin', role: ROLES.ADMINISTRATOR, organizationId: null },
       { buffer: VALID_PNG_BUFFER, mimetype: 'image/png', originalname: 'p.png' },
@@ -197,11 +199,11 @@ describe('Cloudinary Security, Validation & Service Layer', () => {
       { cloudinaryClient: mockClient }
     );
     expect(adminRes.image.publicId).toBe('uptimegrid/spare_part/admin/new');
-    expect(partDoc.save).toHaveBeenCalledTimes(1);
+    expect(updatePartSpy).toHaveBeenCalledTimes(1);
   });
 
   it('uploads with optimization transformations, replaces old assets, and deletes cleanly (mocked SDK)', async () => {
-    vi.spyOn(AuditLog, 'create').mockResolvedValue({});
+    vi.spyOn(prisma.auditLog, 'create').mockResolvedValue({});
     const destroyMock = vi.fn().mockResolvedValue({ result: 'ok' });
     let capturedOptions = null;
 

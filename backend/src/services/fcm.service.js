@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
+import { prisma } from '../config/database.js';
 import { env } from '../config/env.js';
-import { User } from '../models/User.model.js';
 import { logger } from '../utils/logger.js';
 
 const GOOGLE_OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -107,18 +107,18 @@ export async function sendFcmNotificationsForOrgs(
     return { sent: 0, skipped: true, reason: 'NO_TARGET_ORGS' };
   }
 
-  const users = await User.find({
-    organizationId: { $in: uniqueOrgs },
-    isActive: true,
-    'fcmTokens.0': { $exists: true },
-  })
-    .select('_id fcmTokens')
-    .lean();
+  const tokenRecords = await prisma.userFcmToken.findMany({
+    where: {
+      user: {
+        organizationId: { in: uniqueOrgs },
+        isActive: true,
+      },
+    },
+    select: { token: true },
+  });
 
   const tokens = [
-    ...new Set(
-      users.flatMap((u) => (u.fcmTokens || []).map((entry) => entry?.token).filter(Boolean))
-    ),
+    ...new Set(tokenRecords.map((entry) => entry?.token).filter(Boolean)),
   ];
 
   if (tokens.length === 0) {
@@ -179,10 +179,11 @@ export async function sendFcmNotificationsForOrgs(
   }
 
   if (invalidTokens.length > 0) {
-    await User.updateMany(
-      { 'fcmTokens.token': { $in: invalidTokens } },
-      { $pull: { fcmTokens: { token: { $in: invalidTokens } } } }
-    ).catch(() => {});
+    await prisma.userFcmToken
+      .deleteMany({
+        where: { token: { in: invalidTokens } },
+      })
+      .catch(() => {});
   }
 
   return { sent, invalidRemoved: invalidTokens.length, skipped: false };

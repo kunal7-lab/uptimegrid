@@ -1,16 +1,13 @@
 import crypto from 'node:crypto';
+import { prisma, runInTransaction } from '../config/database.js';
+import { env } from '../config/env.js';
 import {
   ERROR_CODES,
   PUBLIC_REGISTRATION_ROLES,
   ROLES,
   VERIFICATION_STATUS,
 } from '../constants/index.js';
-import { env } from '../config/env.js';
-import { User } from '../models/User.model.js';
-import { Organization } from '../models/Organization.model.js';
-import { RefreshSession } from '../models/RefreshSession.model.js';
 import { AppError } from '../utils/AppError.js';
-import { hashPassword, verifyPassword } from '../utils/password.js';
 import {
   hashToken,
   parseDurationMs,
@@ -18,6 +15,8 @@ import {
   signRefreshToken,
   verifyRefreshToken,
 } from '../utils/jwt.js';
+import { hashPassword, verifyPassword } from '../utils/password.js';
+import { toOrganizationDto, toUserDto } from '../utils/prismaMappers.js';
 import { recordAuditLog } from './audit.service.js';
 import { verifyGoogleIdToken } from './googleAuth.service.js';
 
@@ -31,32 +30,34 @@ function slugifyOrgName(name) {
   return `${base || 'org'}-${suffix}`;
 }
 
-function sanitizeUserResponse(userDoc) {
-  const obj = typeof userDoc.toObject === 'function' ? userDoc.toObject() : { ...userDoc };
-  delete obj.passwordHash;
-  return obj;
-}
-
-async function issueSessionTokens({ user, userAgent, ipAddress, familyId = crypto.randomUUID() }) {
+async function issueSessionTokens({
+  db = prisma,
+  user,
+  userAgent,
+  ipAddress,
+  familyId = crypto.randomUUID(),
+}) {
   const accessToken = signAccessToken({
-    userId: user._id,
+    userId: user.id,
     role: user.role,
     organizationId: user.organizationId,
   });
   const refreshToken = signRefreshToken({
-    userId: user._id,
+    userId: user.id,
     familyId,
   });
   const tokenHash = hashToken(refreshToken);
   const expiresAt = new Date(Date.now() + parseDurationMs(env.JWT_REFRESH_EXPIRES_IN));
 
-  await RefreshSession.create({
-    userId: user._id,
-    tokenHash,
-    tokenFamily: familyId,
-    userAgent: userAgent ? String(userAgent).slice(0, 300) : null,
-    ipAddress: ipAddress || null,
-    expiresAt,
+  await db.refreshSession.create({
+    data: {
+      userId: user.id,
+      tokenHash,
+      tokenFamily: familyId,
+      userAgent: userAgent ? String(userAgent).slice(0, 300) : null,
+      ipAddress: ipAddress || null,
+      expiresAt,
+    },
   });
 
   return { accessToken, refreshToken, tokenHash };
@@ -72,48 +73,58 @@ export async function registerUser(payload, context = {}) {
   }
 
   const normalizedEmail = payload.email.toLowerCase().trim();
-  const existing = await User.findOne({ email: normalizedEmail }).lean();
+  const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (existing) {
     throw new AppError('An account with this email already exists', 409, ERROR_CODES.CONFLICT);
   }
 
   const passwordHash = await hashPassword(payload.password);
 
-  let organization = null;
-  if (payload.organization) {
-    const orgPayload = payload.organization;
-    organization = await Organization.create({
-      name: orgPayload.name,
-      slug: slugifyOrgName(orgPayload.name),
-      type: orgPayload.type,
-      industrySector: orgPayload.industrySector || 'General Manufacturing',
-      registrationNumber: orgPayload.registrationNumber,
-      contactEmail: (orgPayload.contactEmail || normalizedEmail).toLowerCase(),
-      contactPhone: orgPayload.contactPhone,
-      address: orgPayload.address,
-      location: {
-        type: 'Point',
-        coordinates: [orgPayload.coordinates.longitude, orgPayload.coordinates.latitude],
+  const { user, organization } = await runInTransaction(async (tx) => {
+    let createdOrg = null;
+    if (payload.organization) {
+      const orgPayload = payload.organization;
+      createdOrg = await tx.organization.create({
+        data: {
+          name: orgPayload.name,
+          slug: slugifyOrgName(orgPayload.name),
+          type: orgPayload.type,
+          industrySector: orgPayload.industrySector || 'General Manufacturing',
+          registrationNumber: orgPayload.registrationNumber || null,
+          contactEmail: (orgPayload.contactEmail || normalizedEmail).toLowerCase(),
+          contactPhone: orgPayload.contactPhone,
+          address: orgPayload.address,
+          addressCity: orgPayload.address?.city || '',
+          addressIndustrialZone: orgPayload.address?.industrialZone || null,
+          longitude: Number(orgPayload.coordinates.longitude),
+          latitude: Number(orgPayload.coordinates.latitude),
+          verificationStatus: VERIFICATION_STATUS.UNVERIFIED,
+        },
+      });
+    }
+
+    const createdUser = await tx.user.create({
+      data: {
+        name: payload.name,
+        email: normalizedEmail,
+        passwordHash,
+        role: payload.role,
+        organizationId: createdOrg?.id || null,
+        phone: payload.phone || null,
+        jobTitle: payload.jobTitle || null,
+        lastLoginAt: new Date(),
       },
-      verificationStatus: VERIFICATION_STATUS.UNVERIFIED,
     });
-  }
 
-  const user = await User.create({
-    name: payload.name,
-    email: normalizedEmail,
-    passwordHash,
-    role: payload.role,
-    organizationId: organization?._id || null,
-    phone: payload.phone,
-    jobTitle: payload.jobTitle,
-    lastLoginAt: new Date(),
+    if (createdOrg) {
+      createdOrg = await tx.organization.update({
+        where: { id: createdOrg.id },
+        data: { createdById: createdUser.id },
+      });
+    }
+
+    return { user: createdUser, organization: createdOrg };
   });
-
-  if (organization) {
-    organization.createdBy = user._id;
-    await organization.save();
-  }
 
   const { accessToken, refreshToken } = await issueSessionTokens({
     user,
@@ -122,19 +133,19 @@ export async function registerUser(payload, context = {}) {
   });
 
   await recordAuditLog({
-    actorUserId: user._id,
+    actorUserId: user.id,
     actorRole: user.role,
     organizationId: user.organizationId,
     action: 'AUTH_REGISTER',
     resourceType: 'User',
-    resourceId: user._id,
+    resourceId: user.id,
     ipAddress: context.ipAddress,
     requestId: context.requestId,
   });
 
   return {
-    user: sanitizeUserResponse(user),
-    organization: organization ? organization.toObject() : null,
+    user: toUserDto(user),
+    organization: organization ? toOrganizationDto(organization) : null,
     accessToken,
     refreshToken,
   };
@@ -142,7 +153,7 @@ export async function registerUser(payload, context = {}) {
 
 export async function loginUser({ email, password }, context = {}) {
   const normalizedEmail = email.toLowerCase().trim();
-  const user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
+  const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
 
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
     await recordAuditLog({
@@ -160,28 +171,30 @@ export async function loginUser({ email, password }, context = {}) {
     throw new AppError('Account is deactivated', 403, ERROR_CODES.FORBIDDEN);
   }
 
-  user.lastLoginAt = new Date();
-  await user.save();
+  const updatedUser = await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date() },
+  });
 
   const { accessToken, refreshToken } = await issueSessionTokens({
-    user,
+    user: updatedUser,
     userAgent: context.userAgent,
     ipAddress: context.ipAddress,
   });
 
   await recordAuditLog({
-    actorUserId: user._id,
-    actorRole: user.role,
-    organizationId: user.organizationId,
+    actorUserId: updatedUser.id,
+    actorRole: updatedUser.role,
+    organizationId: updatedUser.organizationId,
     action: 'AUTH_LOGIN',
     resourceType: 'User',
-    resourceId: user._id,
+    resourceId: updatedUser.id,
     ipAddress: context.ipAddress,
     requestId: context.requestId,
   });
 
   return {
-    user: sanitizeUserResponse(user),
+    user: toUserDto(updatedUser),
     accessToken,
     refreshToken,
   };
@@ -202,9 +215,11 @@ export async function authenticateWithGoogle(
 
   const googleProfile = await verifyGoogleIdToken(credential, deps);
 
-  let user = await User.findOne({
-    $or: [{ googleId: googleProfile.googleId }, { email: googleProfile.email }],
-  }).select('+passwordHash');
+  let user = await prisma.user.findFirst({
+    where: {
+      OR: [{ googleId: googleProfile.googleId }, { email: googleProfile.email }],
+    },
+  });
 
   let isNewUser = false;
 
@@ -219,23 +234,27 @@ export async function authenticateWithGoogle(
         ERROR_CODES.CONFLICT
       );
     }
-    if (!user.googleId) {
-      user.googleId = googleProfile.googleId;
-      user.authProvider = user.passwordHash ? 'BOTH' : 'GOOGLE';
-    }
-    user.lastLoginAt = new Date();
-    await user.save();
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        googleId: user.googleId || googleProfile.googleId,
+        authProvider: !user.googleId ? (user.passwordHash ? 'BOTH' : 'GOOGLE') : user.authProvider,
+        lastLoginAt: new Date(),
+      },
+    });
   } else {
     isNewUser = true;
-    user = await User.create({
-      name: googleProfile.name,
-      email: googleProfile.email,
-      passwordHash: null,
-      googleId: googleProfile.googleId,
-      authProvider: 'GOOGLE',
-      role,
-      organizationId: null,
-      lastLoginAt: new Date(),
+    user = await prisma.user.create({
+      data: {
+        name: googleProfile.name,
+        email: googleProfile.email,
+        passwordHash: null,
+        googleId: googleProfile.googleId,
+        authProvider: 'GOOGLE',
+        role,
+        organizationId: null,
+        lastLoginAt: new Date(),
+      },
     });
   }
 
@@ -246,18 +265,18 @@ export async function authenticateWithGoogle(
   });
 
   await recordAuditLog({
-    actorUserId: user._id,
+    actorUserId: user.id,
     actorRole: user.role,
     organizationId: user.organizationId,
     action: isNewUser ? 'AUTH_REGISTER_GOOGLE' : 'AUTH_LOGIN_GOOGLE',
     resourceType: 'User',
-    resourceId: user._id,
+    resourceId: user.id,
     ipAddress: context.ipAddress,
     requestId: context.requestId,
   });
 
   return {
-    user: sanitizeUserResponse(user),
+    user: toUserDto(user),
     accessToken,
     refreshToken,
     isNewUser,
@@ -272,17 +291,18 @@ export async function rotateRefreshSession(rawRefreshToken, context = {}) {
   const payload = verifyRefreshToken(rawRefreshToken);
   const currentHash = hashToken(rawRefreshToken);
 
-  const session = await RefreshSession.findOne({ tokenHash: currentHash });
+  const session = await prisma.refreshSession.findUnique({
+    where: { tokenHash: currentHash },
+  });
   if (!session) {
     throw new AppError('Refresh session not found', 401, ERROR_CODES.UNAUTHORIZED);
   }
 
   if (session.revokedAt) {
-    // Reuse detection: revoke every active session in this token family
-    await RefreshSession.updateMany(
-      { tokenFamily: session.tokenFamily, revokedAt: null },
-      { $set: { revokedAt: new Date(), revokedReason: 'reuse_detected' } }
-    );
+    await prisma.refreshSession.updateMany({
+      where: { tokenFamily: session.tokenFamily, revokedAt: null },
+      data: { revokedAt: new Date(), revokedReason: 'reuse_detected' },
+    });
     throw new AppError(
       'Refresh token reuse detected; session family revoked',
       401,
@@ -294,26 +314,34 @@ export async function rotateRefreshSession(rawRefreshToken, context = {}) {
     throw new AppError('Refresh session expired', 401, ERROR_CODES.UNAUTHORIZED);
   }
 
-  const user = await User.findById(payload.sub);
+  const user = await prisma.user.findUnique({ where: { id: payload.sub } });
   if (!user || !user.isActive) {
     throw new AppError('User account is inactive or missing', 401, ERROR_CODES.UNAUTHORIZED);
   }
 
-  const { accessToken, refreshToken: newRefreshToken, tokenHash: newHash } =
-    await issueSessionTokens({
+  const { accessToken, refreshToken: newRefreshToken } = await runInTransaction(async (tx) => {
+    const issued = await issueSessionTokens({
+      db: tx,
       user,
       userAgent: context.userAgent,
       ipAddress: context.ipAddress,
       familyId: session.tokenFamily,
     });
 
-  session.revokedAt = new Date();
-  session.revokedReason = 'rotated';
-  session.replacedByTokenHash = newHash;
-  await session.save();
+    await tx.refreshSession.update({
+      where: { id: session.id },
+      data: {
+        revokedAt: new Date(),
+        revokedReason: 'rotated',
+        replacedByTokenHash: issued.tokenHash,
+      },
+    });
+
+    return issued;
+  });
 
   return {
-    user: sanitizeUserResponse(user),
+    user: toUserDto(user),
     accessToken,
     refreshToken: newRefreshToken,
   };
@@ -322,10 +350,10 @@ export async function rotateRefreshSession(rawRefreshToken, context = {}) {
 export async function logoutSession(rawRefreshToken, userId = null, context = {}) {
   if (rawRefreshToken) {
     const tokenHash = hashToken(rawRefreshToken);
-    await RefreshSession.updateOne(
-      { tokenHash, revokedAt: null },
-      { $set: { revokedAt: new Date(), revokedReason: 'logout' } }
-    );
+    await prisma.refreshSession.updateMany({
+      where: { tokenHash, revokedAt: null },
+      data: { revokedAt: new Date(), revokedReason: 'logout' },
+    });
   }
 
   if (userId) {
@@ -340,11 +368,14 @@ export async function logoutSession(rawRefreshToken, userId = null, context = {}
 }
 
 export async function getCurrentUserProfile(userId) {
-  const user = await User.findById(userId).populate('organizationId').lean();
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { organization: true },
+  });
   if (!user) {
     throw new AppError('User not found', 404, ERROR_CODES.NOT_FOUND);
   }
-  return user;
+  return toUserDto(user);
 }
 
 export async function updateUserProfile(userId, updates) {
@@ -353,20 +384,21 @@ export async function updateUserProfile(userId, updates) {
   if (updates.phone !== undefined) allowedUpdates.phone = updates.phone;
   if (updates.jobTitle !== undefined) allowedUpdates.jobTitle = updates.jobTitle;
 
-  const updated = await User.findByIdAndUpdate(
-    userId,
-    { $set: allowedUpdates },
-    { new: true, runValidators: true }
-  ).lean();
-
-  if (!updated) {
+  const existing = await prisma.user.findUnique({ where: { id: userId } });
+  if (!existing) {
     throw new AppError('User not found', 404, ERROR_CODES.NOT_FOUND);
   }
-  return updated;
+
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: allowedUpdates,
+  });
+
+  return toUserDto(updated);
 }
 
 export async function changeUserPassword(userId, { currentPassword, newPassword }, context = {}) {
-  const user = await User.findById(userId).select('+passwordHash');
+  const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) {
     throw new AppError('User not found', 404, ERROR_CODES.NOT_FOUND);
   }
@@ -383,21 +415,25 @@ export async function changeUserPassword(userId, { currentPassword, newPassword 
     throw new AppError('Current password is incorrect', 401, ERROR_CODES.UNAUTHORIZED);
   }
 
-  user.passwordHash = await hashPassword(newPassword);
-  await user.save();
-
-  await RefreshSession.updateMany(
-    { userId: user._id, revokedAt: null },
-    { $set: { revokedAt: new Date(), revokedReason: 'password_changed' } }
-  );
+  const nextHash = await hashPassword(newPassword);
+  await runInTransaction(async (tx) => {
+    await tx.user.update({
+      where: { id: user.id },
+      data: { passwordHash: nextHash },
+    });
+    await tx.refreshSession.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: new Date(), revokedReason: 'password_changed' },
+    });
+  });
 
   await recordAuditLog({
-    actorUserId: user._id,
+    actorUserId: user.id,
     actorRole: user.role,
     organizationId: user.organizationId,
     action: 'AUTH_PASSWORD_CHANGED',
     resourceType: 'User',
-    resourceId: user._id,
+    resourceId: user.id,
     ipAddress: context.ipAddress,
     requestId: context.requestId,
   });

@@ -1,13 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
-import { User } from '../../src/models/User.model.js';
-import { Inventory } from '../../src/models/Inventory.model.js';
-import { EmergencyRequest } from '../../src/models/EmergencyRequest.model.js';
-import { SupplierResponse } from '../../src/models/SupplierResponse.model.js';
-import { Notification } from '../../src/models/Notification.model.js';
+import { prisma } from '../../src/config/database.js';
 import { signAccessToken } from '../../src/utils/jwt.js';
-import { ROLES } from '../../src/constants/index.js';
+import { EMERGENCY_STATUS, ROLES } from '../../src/constants/index.js';
 
 describe('Analytics & Notifications APIs', () => {
   const app = createApp();
@@ -18,15 +14,13 @@ describe('Analytics & Notifications APIs', () => {
 
   function mockAuth(role = ROLES.MAINTENANCE_ENGINEER, orgId = '507f1f77bcf86cd799439012') {
     const userId = '507f1f77bcf86cd799439011';
-    vi.spyOn(User, 'findById').mockReturnValue({
-      lean: vi.fn().mockResolvedValue({
-        _id: userId,
-        name: 'Maintenance Lead',
-        email: 'lead@nagpur.in',
-        role,
-        organizationId: orgId,
-        isActive: true,
-      }),
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({
+      id: userId,
+      name: 'Maintenance Lead',
+      email: 'lead@nagpur.in',
+      role,
+      organizationId: orgId,
+      isActive: true,
     });
     return signAccessToken({ userId, role, organizationId: orgId });
   }
@@ -50,42 +44,30 @@ describe('Analytics & Notifications APIs', () => {
     expect(res.body.data.metrics.currentEstimatedDowntimeCost).toBe(60000);
   });
 
-  it('GET /api/analytics/overview queries database aggregations scoped to user organization', async () => {
+  it('GET /api/analytics/overview queries organization-scoped Prisma records and computes stats', async () => {
     const orgId = '507f1f77bcf86cd799439012';
     const token = mockAuth(ROLES.MAINTENANCE_ENGINEER, orgId);
 
-    const invAggSpy = vi.spyOn(Inventory, 'aggregate').mockResolvedValue([
+    const invFindSpy = vi.spyOn(prisma.inventory, 'findMany').mockResolvedValue([
+      { quantity: 30, reservedQuantity: 6, lowStockThreshold: 2, isAvailable: true },
+      { quantity: 12, reservedQuantity: 0, lowStockThreshold: 2, isAvailable: true },
+    ]);
+
+    vi.spyOn(prisma.emergencyRequest, 'findMany')
+      .mockResolvedValueOnce([
+        { status: EMERGENCY_STATUS.OPEN, downtimeCostPerHour: 10000, baselineProcurementHours: 24, proposedProcurementHours: 4 },
+        { status: EMERGENCY_STATUS.DELIVERED, downtimeCostPerHour: 25000, baselineProcurementHours: 24, proposedProcurementHours: 4 },
+        { status: EMERGENCY_STATUS.CLOSED, downtimeCostPerHour: 25000, baselineProcurementHours: 20, proposedProcurementHours: 4 },
+      ])
+      .mockResolvedValueOnce([]);
+
+    const now = Date.now();
+    vi.spyOn(prisma.supplierResponse, 'findMany').mockResolvedValue([
       {
-        totalInventoryRecords: 5,
-        availablePartListings: 4,
-        totalUnitsOnHand: 42,
-        totalReservedUnits: 6,
-        availableUnits: 36,
-        lowStockCount: 1,
+        createdAt: new Date(now + 15 * 60000),
+        emergencyRequest: { createdAt: new Date(now) },
       },
     ]);
-    vi.spyOn(EmergencyRequest, 'aggregate').mockResolvedValue([
-      {
-        totalRequests: 3,
-        activeRequests: 1,
-        fulfilledRequests: 2,
-        cancelledRequests: 0,
-        estimatedDowntimeAvoidedHours: 36,
-        estimatedFinancialLossAvoided: 900000,
-      },
-    ]);
-    vi.spyOn(SupplierResponse, 'aggregate').mockResolvedValue([
-      { averageSupplierResponseMinutes: 14.5, totalResponses: 4 },
-    ]);
-    vi.spyOn(EmergencyRequest, 'find').mockReturnValue({
-      select: () => ({
-        sort: () => ({
-          limit: () => ({
-            lean: vi.fn().mockResolvedValue([]),
-          }),
-        }),
-      }),
-    });
 
     const res = await request(app)
       .get('/api/analytics/overview')
@@ -95,10 +77,11 @@ describe('Analytics & Notifications APIs', () => {
     expect(res.body.data.scope).toBe('organization');
     expect(res.body.data.inventory.availableUnits).toBe(36);
     expect(res.body.data.emergencyRequests.fulfilledRequests).toBe(2);
+    expect(res.body.data.emergencyRequests.averageSupplierResponseMinutes).toBe(15);
     expect(res.body.data.downtimeEstimates.isEstimate).toBe(true);
-    expect(invAggSpy).toHaveBeenCalledTimes(1);
-    const matchStage = invAggSpy.mock.calls[0][0][0].$match;
-    expect(String(matchStage.organizationId)).toBe(orgId);
+    expect(res.body.data.downtimeEstimates.estimatedDowntimeAvoidedHours).toBe(36);
+    expect(res.body.data.downtimeEstimates.estimatedFinancialLossAvoided).toBe(900000);
+    expect(invFindSpy.mock.calls[0][0].where.organizationId).toBe(orgId);
   });
 
   it('PATCH /api/notifications/:id/read enforces organization ownership', async () => {
@@ -106,42 +89,31 @@ describe('Analytics & Notifications APIs', () => {
     const token = mockAuth(ROLES.SUPPLIER, orgId);
     const notifId = '507f1f77bcf86cd799439777';
 
-    const updateSpy = vi.spyOn(Notification, 'findOneAndUpdate').mockReturnValue({
-      lean: vi.fn().mockResolvedValue(null),
-    });
+    const findFirstSpy = vi.spyOn(prisma.notification, 'findFirst').mockResolvedValue(null);
 
     const res = await request(app)
       .patch(`/api/notifications/${notifId}/read`)
       .set('Authorization', `Bearer ${token}`);
 
     expect(res.status).toBe(404);
-    expect(updateSpy).toHaveBeenCalledWith(
-      { _id: notifId, recipientOrgId: orgId },
-      expect.any(Object),
-      { new: true }
-    );
+    expect(findFirstSpy).toHaveBeenCalledWith({
+      where: { id: notifId, recipientOrgId: orgId },
+    });
   });
 
   it('POST & DELETE /api/notifications/fcm-token manage device push tokens without requiring org', async () => {
     const userId = '507f1f77bcf86cd799439011';
-    vi.spyOn(User, 'findById').mockImplementation((id) => {
-      // Used both by authenticate middleware (.lean()) and registerUserFcmToken (.select('+fcmTokens'))
-      const mockDoc = {
-        _id: id,
-        name: 'Operator',
-        email: 'op@nagpur.in',
-        role: ROLES.MAINTENANCE_ENGINEER,
-        organizationId: null,
-        isActive: true,
-        fcmTokens: [],
-        save: vi.fn().mockResolvedValue(true),
-      };
-      return {
-        lean: vi.fn().mockResolvedValue(mockDoc),
-        select: vi.fn().mockResolvedValue(mockDoc),
-      };
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({
+      id: userId,
+      name: 'Operator',
+      email: 'op@nagpur.in',
+      role: ROLES.MAINTENANCE_ENGINEER,
+      organizationId: null,
+      isActive: true,
     });
-    const pullSpy = vi.spyOn(User, 'updateOne').mockResolvedValue({ modifiedCount: 1 });
+    vi.spyOn(prisma.userFcmToken, 'upsert').mockResolvedValue({ id: 'tok-1' });
+    vi.spyOn(prisma.userFcmToken, 'findMany').mockResolvedValue([{ id: 'tok-1' }]);
+    const deleteSpy = vi.spyOn(prisma.userFcmToken, 'deleteMany').mockResolvedValue({ count: 1 });
 
     const token = signAccessToken({
       userId,
@@ -165,6 +137,6 @@ describe('Analytics & Notifications APIs', () => {
 
     expect(delRes.status).toBe(200);
     expect(delRes.body.data.unregistered).toBe(true);
-    expect(pullSpy).toHaveBeenCalledTimes(1);
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
   });
 });

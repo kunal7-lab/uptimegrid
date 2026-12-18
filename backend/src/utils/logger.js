@@ -26,6 +26,8 @@ const SENSITIVE_KEYS = new Set([
   'gemini_api_key',
   'x-api-key',
   'mongodb_uri',
+  'database_url',
+  'direct_url',
   'firebase_private_key',
   'private_key',
   'fcmtoken',
@@ -35,6 +37,7 @@ const SENSITIVE_KEYS = new Set([
 function maskConnectionStrings(str) {
   return str
     .replace(/(mongodb(?:\+srv)?:\/\/)([^:\s/@]+):([^@\s]+)@/gi, '$1***:***@')
+    .replace(/(postgres(?:ql)?:\/\/)([^:\s/@]+):([^@\s]+)@/gi, '$1***:***@')
     .replace(/(cloudinary:\/\/)([^:\s/@]+):([^@\s]+)@/gi, '$1***:***@');
 }
 

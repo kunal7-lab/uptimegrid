@@ -1,13 +1,13 @@
 import { Server } from 'socket.io';
+import { prisma } from '../config/database.js';
 import { env } from '../config/env.js';
 import { NOTIFICATION_TYPES, ROLES } from '../constants/index.js';
-import { EmergencyRequest } from '../models/EmergencyRequest.model.js';
-import { User } from '../models/User.model.js';
 import { domainEvents } from '../services/eventBus.js';
 import { sendFcmNotificationsForOrgs } from '../services/fcm.service.js';
 import { createNotificationsForOrgs } from '../services/notification.service.js';
 import { verifyAccessToken } from '../utils/jwt.js';
 import { logger } from '../utils/logger.js';
+import { isValidEntityId } from '../validators/common.validator.js';
 
 let ioInstance = null;
 let listenersBound = false;
@@ -108,13 +108,16 @@ export async function authenticateSocket(socket, next) {
     }
 
     const payload = verifyAccessToken(rawToken);
-    const user = await User.findById(payload.sub).lean();
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, name: true, role: true, organizationId: true, isActive: true },
+    });
     if (!user || !user.isActive) {
       return next(new Error('UNAUTHORIZED: Account inactive or not found'));
     }
 
     socket.data.user = {
-      id: String(user._id),
+      id: String(user.id),
       name: user.name,
       role: user.role,
       organizationId: user.organizationId ? String(user.organizationId) : null,
@@ -218,10 +221,18 @@ export function initializeSocketServer(httpServer) {
 
     socket.on('join:request', async ({ requestId }, ack) => {
       try {
-        if (!requestId || !/^[a-fA-F0-9]{24}$/.test(String(requestId))) {
+        if (!requestId || !isValidEntityId(requestId)) {
           return ack?.({ ok: false, error: 'Invalid requestId' });
         }
-        const reqDoc = await EmergencyRequest.findById(requestId).lean();
+        const reqDoc = await prisma.emergencyRequest.findUnique({
+          where: { id: String(requestId) },
+          select: {
+            id: true,
+            requesterOrgId: true,
+            acceptedSupplierOrgId: true,
+            notifiedSupplierOrgIds: true,
+          },
+        });
         if (!reqDoc) {
           return ack?.({ ok: false, error: 'Request not found' });
         }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sanitizeObjectInPlace } from '../../src/middlewares/sanitize.js';
 
 describe('sanitizeObjectInPlace', () => {
-  it('strips MongoDB operator keys and dotted keys recursively', () => {
+  it('strips operator keys ($-prefixed) and dotted keys recursively', () => {
     const payload = {
       email: 'ops@nagpur-plant.in',
       $gt: '',

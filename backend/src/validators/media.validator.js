@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IMAGE_CATEGORIES } from '../models/schemas/imageAsset.schema.js';
+import { IMAGE_CATEGORIES } from '../constants/index.js';
 import { objectIdSchema } from './common.validator.js';
 
 export const uploadMediaBodySchema = z.object({

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireDatabaseReady } from '../middlewares/databaseReady.js';
 import healthRoutes from './health.routes.js';
 import authRoutes from './auth.routes.js';
 import organizationRoutes from './organization.routes.js';
@@ -16,17 +17,17 @@ import mediaRoutes from './media.routes.js';
 export function createApiRouter() {
   const router = Router();
   router.use(healthRoutes);
-  router.use('/auth', authRoutes);
-  router.use('/organizations', organizationRoutes);
-  router.use('/suppliers', supplierRoutes);
-  router.use('/parts', partRoutes);
-  router.use('/inventory', inventoryRoutes);
+  router.use('/auth', requireDatabaseReady, authRoutes);
+  router.use('/organizations', requireDatabaseReady, organizationRoutes);
+  router.use('/suppliers', requireDatabaseReady, supplierRoutes);
+  router.use('/parts', requireDatabaseReady, partRoutes);
+  router.use('/inventory', requireDatabaseReady, inventoryRoutes);
   router.use('/search', searchRoutes);
-  router.use('/requests', emergencyRoutes);
-  router.use('/reservations', reservationRoutes);
-  router.use('/resources', resourceSharingRoutes);
-  router.use('/notifications', notificationRoutes);
-  router.use('/analytics', analyticsRoutes);
-  router.use('/media', mediaRoutes);
+  router.use('/requests', requireDatabaseReady, emergencyRoutes);
+  router.use('/reservations', requireDatabaseReady, reservationRoutes);
+  router.use('/resources', requireDatabaseReady, resourceSharingRoutes);
+  router.use('/notifications', requireDatabaseReady, notificationRoutes);
+  router.use('/analytics', requireDatabaseReady, analyticsRoutes);
+  router.use('/media', requireDatabaseReady, mediaRoutes);
   return router;
 }

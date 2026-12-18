@@ -215,7 +215,7 @@ export function LandingPage() {
                   </div>
                   <div className="mt-1 font-mono text-xs font-semibold">
                     {systemStatus.dbReady === true
-                      ? 'Ready (MongoDB)'
+                      ? 'Ready (PostgreSQL)'
                       : systemStatus.dbReady === false
                         ? 'Disconnected'
                         : 'Probing...'}

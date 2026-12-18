@@ -96,10 +96,11 @@ require confirmation before reservation.
 
 - Node.js
 - Express.js
-- MongoDB
-- Mongoose
+- Neon PostgreSQL
+- Prisma ORM
 - Socket.IO
-- JWT Authentication
+- JWT Authentication + Google Identity Services
+- Cloudinary + Firebase Cloud Messaging
 
 ### Intelligence and Utilities
 
@@ -121,14 +122,25 @@ require confirmation before reservation.
 ```text
 uptimegrid/
 ├── backend/
+│   ├── prisma/
+│   │   ├── migrations/
+│   │   └── schema.prisma
+│   ├── scripts/
+│   ├── src/
+│   ├── tests/
+│   ├── .env.example
 │   ├── package.json
 │   └── package-lock.json
 ├── frontend/
 │   ├── public/
 │   ├── src/
+│   ├── tests/
+│   ├── .env.example
+│   ├── vercel.json
 │   ├── index.html
 │   ├── vite.config.js
 │   └── package.json
+├── render.yaml
 ├── .gitignore
 ├── package.json
 └── README.md
@@ -139,8 +151,7 @@ application modules are implemented.
 
 ## Getting Started
 
-Install the project dependencies from the root 
-directory.
+Install the project dependencies from the root directory:
 
 ```bash
 npm install
@@ -148,33 +159,56 @@ npm install --prefix frontend
 npm install --prefix backend
 ```
 
-Start the frontend development server.
+### Environment Setup
+
+Copy the example environment templates and configure your own values locally (never commit `.env` files):
+
+- `backend/.env.example` -> `backend/.env` (set `DATABASE_URL` to your Neon PostgreSQL `-pooler` URL with `sslmode=require`, plus `JWT_SECRET` and `JWT_REFRESH_SECRET`)
+- `frontend/.env.example` -> `frontend/.env` (set `VITE_API_BASE_URL` and `VITE_SOCKET_URL`)
+
+### Database Setup (Neon PostgreSQL + Prisma)
+
+```bash
+cd backend
+npx prisma generate
+npx prisma migrate deploy
+npm run seed
+```
+
+### Running Locally
+
+Start the backend API and frontend dev server:
+
+```bash
+cd backend
+npm run dev
+```
 
 ```bash
 cd frontend
 npm run dev
 ```
 
-Backend configuration and environment setup 
-instructions will be added once the server 
-implementation is complete.
+## Production Deployment
+
+- **Backend (Render):** Defined in `render.yaml` (`rootDir: backend`, `buildCommand: npm install && npx prisma generate`, `startCommand: npx prisma migrate deploy && npm start`, `healthCheckPath: /api/health`). Set `CLIENT_URL` to your deployed Vercel origin (e.g., `https://your-app.vercel.app`), `COOKIE_SECURE=true`, `COOKIE_SAME_SITE=none`, and required secret env vars in the Render dashboard.
+- **Frontend (Vercel):** Configured via `frontend/vercel.json` with Vite build output (`dist`) and SPA fallback rewrites. Set Root Directory to `frontend` and configure `VITE_API_BASE_URL` (ending in `/api`) and `VITE_SOCKET_URL` (backend base URL without `/api`) in Vercel environment variables.
 
 ## Development Progress
 
 - [x] Project initialization
 - [x] Frontend setup
-- [x] Backend dependency setup
+- [x] Backend & Prisma dependency setup
 - [x] Git configuration
-- [ ] Database connection
-- [ ] Authentication
-- [ ] Factory dashboard
-- [ ] Supplier dashboard
-- [ ] Inventory management
-- [ ] Spare part matching
-- [ ] Supplier ranking
-- [ ] Emergency request workflow
-- [ ] Real-time tracking
-- [ ] Testing and deployment
+- [x] Neon PostgreSQL + Prisma database connection & migrations
+- [x] Authentication & Google Sign-In
+- [x] Factory, Supplier, Warehouse & Admin dashboards
+- [x] Inventory management & CSV import
+- [x] Hybrid spare part matching & Gemini AI extraction
+- [x] Explainable supplier ranking & stock confidence
+- [x] Emergency SOS workflow & atomic reservations
+- [x] Real-time Socket.IO & Firebase notifications
+- [x] Automated tests & deployment configs
 
 ## Future Improvements
 

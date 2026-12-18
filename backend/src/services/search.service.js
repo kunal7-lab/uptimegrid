@@ -1,17 +1,14 @@
 import Fuse from 'fuse.js';
-import { Inventory } from '../models/Inventory.model.js';
-import { SparePart } from '../models/SparePart.model.js';
+import { prisma } from '../config/database.js';
+import { getBoundingBox } from '../utils/geo.js';
 import {
   normalizeCategory,
   normalizeManufacturer,
   normalizePartNumber,
 } from '../utils/partNormalizer.js';
+import { toInventoryDto } from '../utils/prismaMappers.js';
 import { extractIndustrialRequirement } from './aiExtraction.service.js';
 import { rankCandidates } from './ranking.service.js';
-
-function escapeRegex(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 export function classifyAndFuzzyMatchCandidates(candidates, requirement = {}) {
   const searchQueryParts = [
@@ -45,12 +42,12 @@ export function classifyAndFuzzyMatchCandidates(candidates, requirement = {}) {
 
   const fuseMap = new Map();
   for (const hit of fuse.search(searchQueryParts)) {
-    const id = String(hit.item._id || hit.item.inventoryId);
+    const id = String(hit.item._id || hit.item.id || hit.item.inventoryId);
     fuseMap.set(id, hit.score ?? 1);
   }
 
   return candidates.map((item) => {
-    const id = String(item._id || item.inventoryId);
+    const id = String(item._id || item.id || item.inventoryId);
     return {
       ...item,
       fuzzyScore: fuseMap.has(id) ? fuseMap.get(id) : undefined,
@@ -90,14 +87,18 @@ export async function searchSparePartsAndInventory(input = {}) {
     : null;
   let altPartNumbers = [];
   if (normalizedPartNo) {
-    const matchingParts = await SparePart.find({
-      $or: [
-        { normalizedPartNumber: normalizedPartNo },
-        { alternativePartNumbers: requirement.partNumber.toUpperCase() },
-      ],
-    })
-      .select('alternativePartNumbers normalizedPartNumber')
-      .lean();
+    const matchingParts = await prisma.sparePart.findMany({
+      where: {
+        OR: [
+          { normalizedPartNumber: normalizedPartNo },
+          { alternativePartNumbers: { has: requirement.partNumber.toUpperCase() } },
+        ],
+      },
+      select: {
+        alternativePartNumbers: true,
+        normalizedPartNumber: true,
+      },
+    });
 
     altPartNumbers = [
       ...new Set(
@@ -108,35 +109,30 @@ export async function searchSparePartsAndInventory(input = {}) {
     ];
   }
 
-  // Database pre-filtering before Fuse.js fuzzy evaluation
-  const dbFilter = { isActive: true };
+  const where = { isActive: true };
   if (!input.includeOutOfStock) {
-    dbFilter.isAvailable = true;
-    dbFilter.$expr = { $gt: ['$quantity', '$reservedQuantity'] };
+    where.isAvailable = true;
   }
   if (input.coordinates && input.radiusKm) {
-    dbFilter.warehouseLocation = {
-      $geoWithin: {
-        $centerSphere: [
-          [input.coordinates.longitude, input.coordinates.latitude],
-          input.radiusKm / 6378.1,
-        ],
-      },
-    };
+    const box = getBoundingBox([input.coordinates.longitude, input.coordinates.latitude], input.radiusKm);
+    if (box) {
+      where.latitude = { gte: box.minLat, lte: box.maxLat };
+      where.longitude = { gte: box.minLng, lte: box.maxLng };
+    }
   }
   if (input.maxDeliveryHours && input.strictDeadline) {
-    dbFilter.estimatedDispatchHours = { $lte: input.maxDeliveryHours };
+    where.estimatedDispatchHours = { lte: input.maxDeliveryHours };
   }
 
   const orClauses = [];
   if (normalizedPartNo) {
     orClauses.push({ normalizedPartNumber: normalizedPartNo });
     orClauses.push({
-      normalizedPartNumber: new RegExp(escapeRegex(normalizedPartNo.slice(0, 6)), 'i'),
+      normalizedPartNumber: { contains: normalizedPartNo.slice(0, 6), mode: 'insensitive' },
     });
   }
   if (altPartNumbers.length > 0) {
-    orClauses.push({ normalizedPartNumber: { $in: altPartNumbers } });
+    orClauses.push({ normalizedPartNumber: { in: altPartNumbers } });
   }
   if (requirement.manufacturer) {
     orClauses.push({
@@ -148,7 +144,7 @@ export async function searchSparePartsAndInventory(input = {}) {
   }
   if (requirement.machineModel) {
     orClauses.push({
-      machineModels: new RegExp(escapeRegex(requirement.machineModel), 'i'),
+      machineModels: { has: requirement.machineModel.trim() },
     });
   }
   if (requirement.partName) {
@@ -157,18 +153,36 @@ export async function searchSparePartsAndInventory(input = {}) {
       .filter((t) => t.length >= 3)
       .slice(0, 4);
     for (const token of tokens) {
-      orClauses.push({ partName: new RegExp(escapeRegex(token), 'i') });
+      orClauses.push({ partName: { contains: token, mode: 'insensitive' } });
     }
   }
 
   if (orClauses.length > 0) {
-    dbFilter.$or = orClauses;
+    where.OR = orClauses;
   }
 
-  const candidates = await Inventory.find(dbFilter)
-    .populate('supplierId', 'displayName verificationStatus averageDispatchHours reliabilityScore address')
-    .limit(250)
-    .lean();
+  const rawCandidates = await prisma.inventory.findMany({
+    where,
+    include: {
+      supplier: {
+        select: {
+          id: true,
+          displayName: true,
+          verificationStatus: true,
+          averageDispatchHours: true,
+          reliabilityScore: true,
+          address: true,
+          longitude: true,
+          latitude: true,
+        },
+      },
+    },
+    take: 250,
+  });
+
+  const candidates = rawCandidates
+    .map(toInventoryDto)
+    .filter((item) => (input.includeOutOfStock ? true : item.quantity > item.reservedQuantity));
 
   const withFuzzy = classifyAndFuzzyMatchCandidates(candidates, requirement);
   const ranked = rankCandidates(withFuzzy, requirement, {

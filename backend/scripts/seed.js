@@ -1,5 +1,5 @@
+import { connectDatabase, disconnectDatabase, prisma } from '../src/config/database.js';
 import { env } from '../src/config/env.js';
-import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
 import {
   EMERGENCY_STATUS,
   INVENTORY_SOURCE_TYPES,
@@ -10,50 +10,106 @@ import {
   URGENCY_LEVELS,
   VERIFICATION_STATUS,
 } from '../src/constants/index.js';
-import { EmergencyRequest } from '../src/models/EmergencyRequest.model.js';
-import { Inventory } from '../src/models/Inventory.model.js';
-import { Notification } from '../src/models/Notification.model.js';
-import { Organization } from '../src/models/Organization.model.js';
-import { Reservation } from '../src/models/Reservation.model.js';
-import { SparePart } from '../src/models/SparePart.model.js';
-import { SupplierProfile } from '../src/models/SupplierProfile.model.js';
-import { SupplierResponse } from '../src/models/SupplierResponse.model.js';
-import { User } from '../src/models/User.model.js';
 import { logger } from '../src/utils/logger.js';
+import {
+  normalizeCategory,
+  normalizeManufacturer,
+  normalizePartNumber,
+} from '../src/utils/partNormalizer.js';
 import { hashPassword } from '../src/utils/password.js';
 
 const DEMO_PASSWORD = 'DemoPassword@2027';
+
+async function upsertOrganization(data) {
+  return prisma.organization.upsert({
+    where: { slug: data.slug },
+    update: {},
+    create: data,
+  });
+}
+
+async function upsertUser(data) {
+  return prisma.user.upsert({
+    where: { email: data.email },
+    update: {},
+    create: data,
+  });
+}
+
+async function upsertSupplierProfile(data) {
+  return prisma.supplierProfile.upsert({
+    where: { organizationId: data.organizationId },
+    update: {},
+    create: data,
+  });
+}
+
+async function upsertSparePart(p, createdById) {
+  const normalizedPartNumber = normalizePartNumber(p.partNumber);
+  const normalizedManufacturer = normalizeManufacturer(p.manufacturer);
+  return prisma.sparePart.upsert({
+    where: {
+      normalizedPartNumber_normalizedManufacturer: {
+        normalizedPartNumber,
+        normalizedManufacturer,
+      },
+    },
+    update: {},
+    create: {
+      partName: p.partName,
+      partNumber: p.partNumber,
+      normalizedPartNumber,
+      manufacturer: p.manufacturer,
+      normalizedManufacturer,
+      category: normalizeCategory(p.category),
+      machineModels: p.machineModels || [],
+      technicalSpecs: p.technicalSpecs || {},
+      alternativePartNumbers: p.alternativePartNumbers || [],
+      createdById,
+    },
+  });
+}
+
+async function upsertInventory(data) {
+  return prisma.inventory.upsert({
+    where: {
+      organizationId_sparePartId_condition_isSharedResource: {
+        organizationId: data.organizationId,
+        sparePartId: data.sparePartId,
+        condition: data.condition,
+        isSharedResource: Boolean(data.isSharedResource),
+      },
+    },
+    update: {},
+    create: data,
+  });
+}
+
+async function upsertEmergencyRequest(data) {
+  return prisma.emergencyRequest.upsert({
+    where: { requestCode: data.requestCode },
+    update: {},
+    create: data,
+  });
+}
 
 export async function runSeed() {
   if (env.isProduction) {
     throw new Error('Refusing to run development seed script in production environment');
   }
 
-  if (!env.MONGODB_URI) {
-    throw new Error('MONGODB_URI must be set before running seed script');
+  if (!env.DATABASE_URL) {
+    throw new Error('DATABASE_URL must be set before running seed script');
   }
 
-  await connectDatabase(env.MONGODB_URI);
-
-  // Clear previous synthetic demo data cleanly
-  await Promise.all([
-    Notification.deleteMany({}),
-    Reservation.deleteMany({}),
-    SupplierResponse.deleteMany({}),
-    EmergencyRequest.deleteMany({}),
-    Inventory.deleteMany({}),
-    SparePart.deleteMany({}),
-    SupplierProfile.deleteMany({}),
-    Organization.deleteMany({}),
-    User.deleteMany({}),
-  ]);
+  await connectDatabase(env.DATABASE_URL);
 
   const passwordHash = await hashPassword(DEMO_PASSWORD);
 
-  // 1. Organizations (Synthetic Nagpur / MIDC / MIHAN entities)
+  // 1. Organizations (Non-destructive idempotent upsert of Nagpur / MIDC / MIHAN demo entities)
   const [hingnaFactory, butiboriPlant, hingnaSupplierOrg, mihanWarehouseOrg, butiboriSupplierOrg] =
-    await Organization.create([
-      {
+    await Promise.all([
+      upsertOrganization({
         name: 'Vidarbha Precision CNC Works (Synthetic Demo)',
         slug: 'vidarbha-precision-cnc-demo',
         type: ORG_TYPES.FACTORY,
@@ -65,12 +121,16 @@ export async function runSeed() {
           city: 'Nagpur',
           state: 'Maharashtra',
           postalCode: '440016',
+          country: 'India',
           industrialZone: 'MIDC Hingna',
         },
-        location: { type: 'Point', coordinates: [78.9942, 21.1165] },
+        addressCity: 'Nagpur',
+        addressIndustrialZone: 'MIDC Hingna',
+        longitude: 78.9942,
+        latitude: 21.1165,
         verificationStatus: VERIFICATION_STATUS.VERIFIED,
-      },
-      {
+      }),
+      upsertOrganization({
         name: 'Orange City Auto Forgings (Synthetic Demo)',
         slug: 'orange-city-autoforgings-demo',
         type: ORG_TYPES.FACTORY,
@@ -82,12 +142,16 @@ export async function runSeed() {
           city: 'Nagpur',
           state: 'Maharashtra',
           postalCode: '441122',
+          country: 'India',
           industrialZone: 'Butibori MIDC',
         },
-        location: { type: 'Point', coordinates: [78.9612, 20.9278] },
+        addressCity: 'Nagpur',
+        addressIndustrialZone: 'Butibori MIDC',
+        longitude: 78.9612,
+        latitude: 20.9278,
         verificationStatus: VERIFICATION_STATUS.VERIFIED,
-      },
-      {
+      }),
+      upsertOrganization({
         name: 'Apex Bearings & Motion Depot (Synthetic Demo)',
         slug: 'apex-bearings-depot-demo',
         type: ORG_TYPES.SUPPLIER,
@@ -99,12 +163,16 @@ export async function runSeed() {
           city: 'Nagpur',
           state: 'Maharashtra',
           postalCode: '440016',
+          country: 'India',
           industrialZone: 'MIDC Hingna',
         },
-        location: { type: 'Point', coordinates: [79.0025, 21.1192] },
+        addressCity: 'Nagpur',
+        addressIndustrialZone: 'MIDC Hingna',
+        longitude: 79.0025,
+        latitude: 21.1192,
         verificationStatus: VERIFICATION_STATUS.VERIFIED,
-      },
-      {
+      }),
+      upsertOrganization({
         name: 'MIHAN Industrial Logistics & Drives Hub (Synthetic Demo)',
         slug: 'mihan-drives-hub-demo',
         type: ORG_TYPES.WAREHOUSE,
@@ -116,12 +184,16 @@ export async function runSeed() {
           city: 'Nagpur',
           state: 'Maharashtra',
           postalCode: '441108',
+          country: 'India',
           industrialZone: 'MIHAN',
         },
-        location: { type: 'Point', coordinates: [79.0488, 21.0537] },
+        addressCity: 'Nagpur',
+        addressIndustrialZone: 'MIHAN',
+        longitude: 79.0488,
+        latitude: 21.0537,
         verificationStatus: VERIFICATION_STATUS.VERIFIED,
-      },
-      {
+      }),
+      upsertOrganization({
         name: 'Deccan Hydraulics & Sensors Supply (Synthetic Demo)',
         slug: 'deccan-hydraulics-demo',
         type: ORG_TYPES.SUPPLIER,
@@ -133,68 +205,72 @@ export async function runSeed() {
           city: 'Nagpur',
           state: 'Maharashtra',
           postalCode: '441122',
+          country: 'India',
           industrialZone: 'Butibori MIDC',
         },
-        location: { type: 'Point', coordinates: [78.9695, 20.935] },
+        addressCity: 'Nagpur',
+        addressIndustrialZone: 'Butibori MIDC',
+        longitude: 78.9695,
+        latitude: 20.935,
         verificationStatus: VERIFICATION_STATUS.UNVERIFIED,
-      },
+      }),
     ]);
 
   // 2. Users
-  const [adminUser, engineer1, engineer2, supplier1, warehouse1, supplier2] = await User.create([
-    {
+  const [adminUser, engineer1, engineer2, supplier1, warehouse1, supplier2] = await Promise.all([
+    upsertUser({
       name: 'Platform Admin (Demo)',
       email: 'admin@demo.uptimegrid.local',
       passwordHash,
       role: ROLES.ADMINISTRATOR,
       jobTitle: 'Network Operations Administrator',
-    },
-    {
+    }),
+    upsertUser({
       name: 'Aarav Deshmukh (Demo Engineer)',
       email: 'engineer@demo.uptimegrid.local',
       passwordHash,
       role: ROLES.MAINTENANCE_ENGINEER,
-      organizationId: hingnaFactory._id,
+      organizationId: hingnaFactory.id,
       jobTitle: 'Lead CNC Maintenance Engineer',
-    },
-    {
+    }),
+    upsertUser({
       name: 'Priya Kulkarni (Demo Engineer)',
       email: 'forging-eng@demo.uptimegrid.local',
       passwordHash,
       role: ROLES.MAINTENANCE_ENGINEER,
-      organizationId: butiboriPlant._id,
+      organizationId: butiboriPlant.id,
       jobTitle: 'Plant Reliability Engineer',
-    },
-    {
+    }),
+    upsertUser({
       name: 'Rohan Joshi (Demo Supplier)',
       email: 'supplier@demo.uptimegrid.local',
       passwordHash,
       role: ROLES.SUPPLIER,
-      organizationId: hingnaSupplierOrg._id,
+      organizationId: hingnaSupplierOrg.id,
       jobTitle: 'Emergency Dispatch Manager',
-    },
-    {
+    }),
+    upsertUser({
       name: 'Neha Sharma (Demo Warehouse)',
       email: 'warehouse@demo.uptimegrid.local',
       passwordHash,
       role: ROLES.WAREHOUSE_MANAGER,
-      organizationId: mihanWarehouseOrg._id,
+      organizationId: mihanWarehouseOrg.id,
       jobTitle: 'MIHAN Depot Supervisor',
-    },
-    {
+    }),
+    upsertUser({
       name: 'Vikram Patil (Demo Supplier 2)',
       email: 'hydraulics-supplier@demo.uptimegrid.local',
       passwordHash,
       role: ROLES.SUPPLIER,
-      organizationId: butiboriSupplierOrg._id,
+      organizationId: butiboriSupplierOrg.id,
       jobTitle: 'Technical Sales Lead',
-    },
+    }),
   ]);
 
   // 3. Supplier Profiles
-  const [spHingna, spMihan, spButibori] = await SupplierProfile.create([
-    {
-      organizationId: hingnaSupplierOrg._id,
+  const [spHingna, spMihan, spButibori] = await Promise.all([
+    upsertSupplierProfile({
+      organizationId: hingnaSupplierOrg.id,
       displayName: 'Apex Bearings & Motion Depot (Synthetic)',
       description: 'Synthetic demo supplier specializing in SKF/FAG spindle and ball bearings in Hingna MIDC.',
       contactName: 'Rohan Joshi',
@@ -202,10 +278,13 @@ export async function runSeed() {
       contactPhone: '+91-0000-200201',
       emergencyPhone: '+91-0000-200911',
       address: hingnaSupplierOrg.address,
-      location: hingnaSupplierOrg.location,
+      addressCity: hingnaSupplierOrg.addressCity,
+      addressIndustrialZone: hingnaSupplierOrg.addressIndustrialZone,
+      longitude: hingnaSupplierOrg.longitude,
+      latitude: hingnaSupplierOrg.latitude,
       verificationStatus: VERIFICATION_STATUS.VERIFIED,
       verifiedAt: new Date(),
-      verifiedBy: adminUser._id,
+      verifiedById: adminUser.id,
       operatingHours: { is24x7Emergency: true },
       supportedManufacturers: ['SKF', 'FAG', 'NSK', 'TIMKEN'],
       availableCategories: ['BEARINGS', 'SEALS'],
@@ -213,19 +292,22 @@ export async function runSeed() {
       maxDispatchRadiusKm: 120,
       averageDispatchHours: 1.5,
       reliabilityScore: 94,
-    },
-    {
-      organizationId: mihanWarehouseOrg._id,
+    }),
+    upsertSupplierProfile({
+      organizationId: mihanWarehouseOrg.id,
       displayName: 'MIHAN Industrial Logistics & Drives Hub (Synthetic)',
       description: 'Synthetic demo regional warehouse for Siemens motors, Mitsubishi servo drives, and bearings.',
       contactName: 'Neha Sharma',
       contactEmail: 'hub@mihan-drives.demo.uptimegrid.local',
       contactPhone: '+91-0000-200202',
       address: mihanWarehouseOrg.address,
-      location: mihanWarehouseOrg.location,
+      addressCity: mihanWarehouseOrg.addressCity,
+      addressIndustrialZone: mihanWarehouseOrg.addressIndustrialZone,
+      longitude: mihanWarehouseOrg.longitude,
+      latitude: mihanWarehouseOrg.latitude,
       verificationStatus: VERIFICATION_STATUS.VERIFIED,
       verifiedAt: new Date(),
-      verifiedBy: adminUser._id,
+      verifiedById: adminUser.id,
       operatingHours: { is24x7Emergency: false, weekdays: '07:00-22:00' },
       supportedManufacturers: ['SIEMENS', 'MITSUBISHI', 'SKF', 'ABB'],
       availableCategories: ['MOTORS', 'DRIVES', 'BEARINGS'],
@@ -233,16 +315,19 @@ export async function runSeed() {
       maxDispatchRadiusKm: 200,
       averageDispatchHours: 3,
       reliabilityScore: 89,
-    },
-    {
-      organizationId: butiboriSupplierOrg._id,
+    }),
+    upsertSupplierProfile({
+      organizationId: butiboriSupplierOrg.id,
       displayName: 'Deccan Hydraulics & Sensors Supply (Synthetic)',
       description: 'Synthetic demo supplier for Bosch Rexroth valves and SICK industrial sensors.',
       contactName: 'Vikram Patil',
       contactEmail: 'sales@deccan-hydraulics.demo.uptimegrid.local',
       contactPhone: '+91-0000-200203',
       address: butiboriSupplierOrg.address,
-      location: butiboriSupplierOrg.location,
+      addressCity: butiboriSupplierOrg.addressCity,
+      addressIndustrialZone: butiboriSupplierOrg.addressIndustrialZone,
+      longitude: butiboriSupplierOrg.longitude,
+      latitude: butiboriSupplierOrg.latitude,
       verificationStatus: VERIFICATION_STATUS.UNVERIFIED,
       supportedManufacturers: ['BOSCH REXROTH', 'SICK', 'FESTO', 'PARKER'],
       availableCategories: ['HYDRAULICS', 'SENSORS', 'PNEUMATICS'],
@@ -250,103 +335,121 @@ export async function runSeed() {
       maxDispatchRadiusKm: 100,
       averageDispatchHours: 4,
       reliabilityScore: 76,
-    },
+    }),
   ]);
 
   // 4. Spare Parts Catalog
   const [skf6205, skf6205Open, fag6205Alt, fag7008, siemensMotor, sickSensor, rexrothValve, mitsuDrive] =
-    await SparePart.create([
-      {
-        partName: 'Deep Groove Ball Bearing 6205-2Z',
-        partNumber: 'SKF-6205-2Z',
-        manufacturer: 'SKF',
-        category: 'BEARINGS',
-        machineModels: ['CNC Lathe L-300', 'Fanuc VMC-850'],
-        technicalSpecs: { boreMm: 25, odMm: 52, widthMm: 15, seal: '2Z' },
-        alternativePartNumbers: ['FAG-6205-2ZR', 'NSK-6205ZZ'],
-        createdBy: adminUser._id,
-      },
-      {
-        partName: 'Deep Groove Ball Bearing 6205 Open',
-        partNumber: 'SKF-6205',
-        manufacturer: 'SKF',
-        category: 'BEARINGS',
-        machineModels: ['CNC Lathe L-300', 'Conveyor Drive C4'],
-        technicalSpecs: { boreMm: 25, odMm: 52, widthMm: 15, seal: 'OPEN' },
-        createdBy: adminUser._id,
-      },
-      {
-        partName: 'Deep Groove Ball Bearing 6205-2ZR',
-        partNumber: 'FAG-6205-2ZR',
-        manufacturer: 'FAG',
-        category: 'BEARINGS',
-        machineModels: ['Fanuc VMC-850'],
-        technicalSpecs: { boreMm: 25, odMm: 52, widthMm: 15, seal: '2ZR' },
-        alternativePartNumbers: ['SKF-6205-2Z'],
-        createdBy: adminUser._id,
-      },
-      {
-        partName: 'Angular Contact Spindle Bearing 7008C',
-        partNumber: 'FAG-7008-C-T-P4S',
-        manufacturer: 'FAG',
-        category: 'BEARINGS',
-        machineModels: ['Mazak Quick Turn 250', 'Haas VF-2'],
-        technicalSpecs: { boreMm: 40, odMm: 68, widthMm: 15, precision: 'P4S' },
-        createdBy: adminUser._id,
-      },
-      {
-        partName: '3-Phase Induction Motor 5.5kW',
-        partNumber: '1LE1001-1CB2',
-        manufacturer: 'Siemens',
-        category: 'MOTORS',
-        machineModels: ['Hydraulic Press HP-200', 'Conveyor Drive C4'],
-        technicalSpecs: { powerKw: 5.5, voltageV: 415, rpm: 1450, mounting: 'B3' },
-        createdBy: adminUser._id,
-      },
-      {
-        partName: 'Inductive Proximity Sensor M12',
-        partNumber: 'IME12-04BPSZC0S',
-        manufacturer: 'SICK',
-        category: 'SENSORS',
-        machineModels: ['Fanuc VMC-850', 'Automated Bottling Line'],
-        technicalSpecs: { sensingMm: 4, output: 'PNP', voltageV: 24, thread: 'M12' },
-        createdBy: adminUser._id,
-      },
-      {
-        partName: 'Hydraulic Directional Control Valve',
-        partNumber: '4WE6D6X/EG24N9K4',
-        manufacturer: 'Bosch Rexroth',
-        category: 'HYDRAULICS',
-        machineModels: ['Hydraulic Press HP-200', 'Injection Molder IM-400'],
-        technicalSpecs: { voltageV: 24, maxPressureBar: 350, flowLpm: 80 },
-        createdBy: adminUser._id,
-      },
-      {
-        partName: 'AC Servo Drive Amplifier 1.5kW',
-        partNumber: 'MR-J4-150A',
-        manufacturer: 'Mitsubishi',
-        category: 'DRIVES',
-        machineModels: ['CNC Turning Center T-45'],
-        technicalSpecs: { powerKw: 1.5, voltageV: 200, phase: 3 },
-        createdBy: adminUser._id,
-      },
+    await Promise.all([
+      upsertSparePart(
+        {
+          partName: 'Deep Groove Ball Bearing 6205-2Z',
+          partNumber: 'SKF-6205-2Z',
+          manufacturer: 'SKF',
+          category: 'BEARINGS',
+          machineModels: ['CNC Lathe L-300', 'Fanuc VMC-850'],
+          technicalSpecs: { boreMm: 25, odMm: 52, widthMm: 15, seal: '2Z' },
+          alternativePartNumbers: ['FAG-6205-2ZR', 'NSK-6205ZZ'],
+        },
+        adminUser.id
+      ),
+      upsertSparePart(
+        {
+          partName: 'Deep Groove Ball Bearing 6205 Open',
+          partNumber: 'SKF-6205',
+          manufacturer: 'SKF',
+          category: 'BEARINGS',
+          machineModels: ['CNC Lathe L-300', 'Conveyor Drive C4'],
+          technicalSpecs: { boreMm: 25, odMm: 52, widthMm: 15, seal: 'OPEN' },
+        },
+        adminUser.id
+      ),
+      upsertSparePart(
+        {
+          partName: 'Deep Groove Ball Bearing 6205-2ZR',
+          partNumber: 'FAG-6205-2ZR',
+          manufacturer: 'FAG',
+          category: 'BEARINGS',
+          machineModels: ['Fanuc VMC-850'],
+          technicalSpecs: { boreMm: 25, odMm: 52, widthMm: 15, seal: '2ZR' },
+          alternativePartNumbers: ['SKF-6205-2Z'],
+        },
+        adminUser.id
+      ),
+      upsertSparePart(
+        {
+          partName: 'Angular Contact Spindle Bearing 7008C',
+          partNumber: 'FAG-7008-C-T-P4S',
+          manufacturer: 'FAG',
+          category: 'BEARINGS',
+          machineModels: ['Mazak Quick Turn 250', 'Haas VF-2'],
+          technicalSpecs: { boreMm: 40, odMm: 68, widthMm: 15, precision: 'P4S' },
+        },
+        adminUser.id
+      ),
+      upsertSparePart(
+        {
+          partName: '3-Phase Induction Motor 5.5kW',
+          partNumber: '1LE1001-1CB2',
+          manufacturer: 'Siemens',
+          category: 'MOTORS',
+          machineModels: ['Hydraulic Press HP-200', 'Conveyor Drive C4'],
+          technicalSpecs: { powerKw: 5.5, voltageV: 415, rpm: 1450, mounting: 'B3' },
+        },
+        adminUser.id
+      ),
+      upsertSparePart(
+        {
+          partName: 'Inductive Proximity Sensor M12',
+          partNumber: 'IME12-04BPSZC0S',
+          manufacturer: 'SICK',
+          category: 'SENSORS',
+          machineModels: ['Fanuc VMC-850', 'Automated Bottling Line'],
+          technicalSpecs: { sensingMm: 4, output: 'PNP', voltageV: 24, thread: 'M12' },
+        },
+        adminUser.id
+      ),
+      upsertSparePart(
+        {
+          partName: 'Hydraulic Directional Control Valve',
+          partNumber: '4WE6D6X/EG24N9K4',
+          manufacturer: 'Bosch Rexroth',
+          category: 'HYDRAULICS',
+          machineModels: ['Hydraulic Press HP-200', 'Injection Molder IM-400'],
+          technicalSpecs: { voltageV: 24, maxPressureBar: 350, flowLpm: 80 },
+        },
+        adminUser.id
+      ),
+      upsertSparePart(
+        {
+          partName: 'AC Servo Drive Amplifier 1.5kW',
+          partNumber: 'MR-J4-150A',
+          manufacturer: 'Mitsubishi',
+          category: 'DRIVES',
+          machineModels: ['CNC Turning Center T-45'],
+          technicalSpecs: { powerKw: 1.5, voltageV: 200, phase: 3 },
+        },
+        adminUser.id
+      ),
     ]);
 
-  // 5. Inventory Records (Supplier Stock + Shared Factory Surplus)
+  // 5. Inventory Records
   const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
   const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
   const twentyFiveDaysAgo = new Date(Date.now() - 25 * 24 * 60 * 60 * 1000);
 
   const [invHingna6205, invMihan6205, invButiboriAlt6205, invMihanMotor, invButiboriValve] =
-    await Inventory.create([
-      {
-        organizationId: hingnaSupplierOrg._id,
-        supplierId: spHingna._id,
-        sparePartId: skf6205._id,
+    await Promise.all([
+      upsertInventory({
+        organizationId: hingnaSupplierOrg.id,
+        supplierId: spHingna.id,
+        sparePartId: skf6205.id,
         sourceType: INVENTORY_SOURCE_TYPES.SUPPLIER_STOCK,
         partName: skf6205.partName,
         partNumber: skf6205.partNumber,
+        normalizedPartNumber: skf6205.normalizedPartNumber,
         manufacturer: skf6205.manufacturer,
+        normalizedManufacturer: skf6205.normalizedManufacturer,
         category: skf6205.category,
         machineModels: skf6205.machineModels,
         technicalSpecs: skf6205.technicalSpecs,
@@ -355,23 +458,27 @@ export async function runSeed() {
         lowStockThreshold: 4,
         unitPrice: 485,
         warehouseName: 'Hingna Central Bearing Store',
-        warehouseLocation: hingnaSupplierOrg.location,
+        longitude: hingnaSupplierOrg.longitude,
+        latitude: hingnaSupplierOrg.latitude,
         address: hingnaSupplierOrg.address,
         condition: PART_CONDITIONS.NEW,
         isAvailable: true,
         lastStockConfirmedAt: twoHoursAgo,
         stockConfirmationCount: 6,
         estimatedDispatchHours: 1.5,
-        updatedBy: supplier1._id,
-      },
-      {
-        organizationId: mihanWarehouseOrg._id,
-        supplierId: spMihan._id,
-        sparePartId: skf6205Open._id,
+        isSharedResource: false,
+        updatedById: supplier1.id,
+      }),
+      upsertInventory({
+        organizationId: mihanWarehouseOrg.id,
+        supplierId: spMihan.id,
+        sparePartId: skf6205Open.id,
         sourceType: INVENTORY_SOURCE_TYPES.SUPPLIER_STOCK,
         partName: skf6205Open.partName,
         partNumber: skf6205Open.partNumber,
+        normalizedPartNumber: skf6205Open.normalizedPartNumber,
         manufacturer: skf6205Open.manufacturer,
+        normalizedManufacturer: skf6205Open.normalizedManufacturer,
         category: skf6205Open.category,
         machineModels: skf6205Open.machineModels,
         technicalSpecs: skf6205Open.technicalSpecs,
@@ -380,23 +487,27 @@ export async function runSeed() {
         lowStockThreshold: 3,
         unitPrice: 440,
         warehouseName: 'MIHAN SEZ Bay 4',
-        warehouseLocation: mihanWarehouseOrg.location,
+        longitude: mihanWarehouseOrg.longitude,
+        latitude: mihanWarehouseOrg.latitude,
         address: mihanWarehouseOrg.address,
         condition: PART_CONDITIONS.NEW,
         isAvailable: true,
         lastStockConfirmedAt: tenDaysAgo,
         stockConfirmationCount: 2,
         estimatedDispatchHours: 3,
-        updatedBy: warehouse1._id,
-      },
-      {
-        organizationId: butiboriSupplierOrg._id,
-        supplierId: spButibori._id,
-        sparePartId: fag6205Alt._id,
+        isSharedResource: false,
+        updatedById: warehouse1.id,
+      }),
+      upsertInventory({
+        organizationId: butiboriSupplierOrg.id,
+        supplierId: spButibori.id,
+        sparePartId: fag6205Alt.id,
         sourceType: INVENTORY_SOURCE_TYPES.SUPPLIER_STOCK,
         partName: fag6205Alt.partName,
         partNumber: fag6205Alt.partNumber,
+        normalizedPartNumber: fag6205Alt.normalizedPartNumber,
         manufacturer: fag6205Alt.manufacturer,
+        normalizedManufacturer: fag6205Alt.normalizedManufacturer,
         category: fag6205Alt.category,
         machineModels: fag6205Alt.machineModels,
         technicalSpecs: fag6205Alt.technicalSpecs,
@@ -405,23 +516,27 @@ export async function runSeed() {
         lowStockThreshold: 2,
         unitPrice: 510,
         warehouseName: 'Butibori Spare Counter',
-        warehouseLocation: butiboriSupplierOrg.location,
+        longitude: butiboriSupplierOrg.longitude,
+        latitude: butiboriSupplierOrg.latitude,
         address: butiboriSupplierOrg.address,
         condition: PART_CONDITIONS.NEW,
         isAvailable: true,
         lastStockConfirmedAt: twentyFiveDaysAgo,
         stockConfirmationCount: 1,
         estimatedDispatchHours: 4.5,
-        updatedBy: supplier2._id,
-      },
-      {
-        organizationId: mihanWarehouseOrg._id,
-        supplierId: spMihan._id,
-        sparePartId: siemensMotor._id,
+        isSharedResource: false,
+        updatedById: supplier2.id,
+      }),
+      upsertInventory({
+        organizationId: mihanWarehouseOrg.id,
+        supplierId: spMihan.id,
+        sparePartId: siemensMotor.id,
         sourceType: INVENTORY_SOURCE_TYPES.SUPPLIER_STOCK,
         partName: siemensMotor.partName,
         partNumber: siemensMotor.partNumber,
+        normalizedPartNumber: siemensMotor.normalizedPartNumber,
         manufacturer: siemensMotor.manufacturer,
+        normalizedManufacturer: siemensMotor.normalizedManufacturer,
         category: siemensMotor.category,
         machineModels: siemensMotor.machineModels,
         technicalSpecs: siemensMotor.technicalSpecs,
@@ -430,23 +545,27 @@ export async function runSeed() {
         lowStockThreshold: 1,
         unitPrice: 24800,
         warehouseName: 'MIHAN Heavy Equipment Bay',
-        warehouseLocation: mihanWarehouseOrg.location,
+        longitude: mihanWarehouseOrg.longitude,
+        latitude: mihanWarehouseOrg.latitude,
         address: mihanWarehouseOrg.address,
         condition: PART_CONDITIONS.NEW,
         isAvailable: true,
         lastStockConfirmedAt: twoHoursAgo,
         stockConfirmationCount: 4,
         estimatedDispatchHours: 3.5,
-        updatedBy: warehouse1._id,
-      },
-      {
-        organizationId: butiboriSupplierOrg._id,
-        supplierId: spButibori._id,
-        sparePartId: rexrothValve._id,
+        isSharedResource: false,
+        updatedById: warehouse1.id,
+      }),
+      upsertInventory({
+        organizationId: butiboriSupplierOrg.id,
+        supplierId: spButibori.id,
+        sparePartId: rexrothValve.id,
         sourceType: INVENTORY_SOURCE_TYPES.SUPPLIER_STOCK,
         partName: rexrothValve.partName,
         partNumber: rexrothValve.partNumber,
+        normalizedPartNumber: rexrothValve.normalizedPartNumber,
         manufacturer: rexrothValve.manufacturer,
+        normalizedManufacturer: rexrothValve.normalizedManufacturer,
         category: rexrothValve.category,
         machineModels: rexrothValve.machineModels,
         technicalSpecs: rexrothValve.technicalSpecs,
@@ -455,114 +574,130 @@ export async function runSeed() {
         lowStockThreshold: 2,
         unitPrice: 14200,
         warehouseName: 'Butibori Hydraulics Store',
-        warehouseLocation: butiboriSupplierOrg.location,
+        longitude: butiboriSupplierOrg.longitude,
+        latitude: butiboriSupplierOrg.latitude,
         address: butiboriSupplierOrg.address,
         condition: PART_CONDITIONS.NEW,
         isAvailable: true,
         lastStockConfirmedAt: twoHoursAgo,
         stockConfirmationCount: 3,
         estimatedDispatchHours: 2.5,
-        updatedBy: supplier2._id,
-      },
-      {
-        organizationId: hingnaSupplierOrg._id,
-        supplierId: spHingna._id,
-        sparePartId: fag7008._id,
-        sourceType: INVENTORY_SOURCE_TYPES.SUPPLIER_STOCK,
-        partName: fag7008.partName,
-        partNumber: fag7008.partNumber,
-        manufacturer: fag7008.manufacturer,
-        category: fag7008.category,
-        machineModels: fag7008.machineModels,
-        technicalSpecs: fag7008.technicalSpecs,
-        quantity: 5,
-        reservedQuantity: 0,
-        lowStockThreshold: 2,
-        unitPrice: 6450,
-        warehouseName: 'Hingna Central Bearing Store',
-        warehouseLocation: hingnaSupplierOrg.location,
-        address: hingnaSupplierOrg.address,
-        condition: PART_CONDITIONS.NEW,
-        isAvailable: true,
-        lastStockConfirmedAt: twoHoursAgo,
-        stockConfirmationCount: 5,
-        estimatedDispatchHours: 2,
-        updatedBy: supplier1._id,
-      },
-      {
-        organizationId: butiboriPlant._id,
-        supplierId: null,
-        sparePartId: sickSensor._id,
-        sourceType: INVENTORY_SOURCE_TYPES.SHARED_RESOURCE,
-        partName: sickSensor.partName,
-        partNumber: sickSensor.partNumber,
-        manufacturer: sickSensor.manufacturer,
-        category: sickSensor.category,
-        machineModels: sickSensor.machineModels,
-        technicalSpecs: sickSensor.technicalSpecs,
-        quantity: 5,
-        reservedQuantity: 0,
-        lowStockThreshold: 1,
-        unitPrice: 1850,
-        warehouseName: 'Orange City Plant Surplus Cribs',
-        warehouseLocation: butiboriPlant.location,
-        address: butiboriPlant.address,
-        condition: PART_CONDITIONS.SURPLUS_UNUSED,
-        isAvailable: true,
-        lastStockConfirmedAt: twoHoursAgo,
-        stockConfirmationCount: 2,
-        estimatedDispatchHours: 2,
-        isSharedResource: true,
-        sharingConditions: {
-          terms: 'Return replacement unit within 14 days or settle at cost',
-          returnRequired: true,
-          maxBorrowDays: 14,
-          approvalRequired: true,
-        },
-        updatedBy: engineer2._id,
-      },
-      {
-        organizationId: hingnaFactory._id,
-        supplierId: null,
-        sparePartId: mitsuDrive._id,
-        sourceType: INVENTORY_SOURCE_TYPES.SHARED_RESOURCE,
-        partName: mitsuDrive.partName,
-        partNumber: mitsuDrive.partNumber,
-        manufacturer: mitsuDrive.manufacturer,
-        category: mitsuDrive.category,
-        machineModels: mitsuDrive.machineModels,
-        technicalSpecs: mitsuDrive.technicalSpecs,
-        quantity: 1,
-        reservedQuantity: 0,
-        lowStockThreshold: 0,
-        unitPrice: 42500,
-        warehouseName: 'Vidarbha CNC Maintenance Spare Crib',
-        warehouseLocation: hingnaFactory.location,
-        address: hingnaFactory.address,
-        condition: PART_CONDITIONS.SURPLUS_UNUSED,
-        isAvailable: true,
-        lastStockConfirmedAt: twoHoursAgo,
-        stockConfirmationCount: 2,
-        estimatedDispatchHours: 1.5,
-        isSharedResource: true,
-        sharingConditions: {
-          terms: 'Emergency inter-factory loan for Nagpur MIDC verified plants',
-          returnRequired: true,
-          maxBorrowDays: 7,
-          approvalRequired: true,
-        },
-        updatedBy: engineer1._id,
-      },
+        isSharedResource: false,
+        updatedById: supplier2.id,
+      }),
     ]);
 
-  // 6. Demo Emergency Requests (1 active OPEN SOS + 1 fulfilled historical SOS for analytics)
-  const [openSos, closedSos] = await EmergencyRequest.create([
-    {
+  await Promise.all([
+    upsertInventory({
+      organizationId: hingnaSupplierOrg.id,
+      supplierId: spHingna.id,
+      sparePartId: fag7008.id,
+      sourceType: INVENTORY_SOURCE_TYPES.SUPPLIER_STOCK,
+      partName: fag7008.partName,
+      partNumber: fag7008.partNumber,
+      normalizedPartNumber: fag7008.normalizedPartNumber,
+      manufacturer: fag7008.manufacturer,
+      normalizedManufacturer: fag7008.normalizedManufacturer,
+      category: fag7008.category,
+      machineModels: fag7008.machineModels,
+      technicalSpecs: fag7008.technicalSpecs,
+      quantity: 5,
+      reservedQuantity: 0,
+      lowStockThreshold: 2,
+      unitPrice: 6450,
+      warehouseName: 'Hingna Central Bearing Store',
+      longitude: hingnaSupplierOrg.longitude,
+      latitude: hingnaSupplierOrg.latitude,
+      address: hingnaSupplierOrg.address,
+      condition: PART_CONDITIONS.NEW,
+      isAvailable: true,
+      lastStockConfirmedAt: twoHoursAgo,
+      stockConfirmationCount: 5,
+      estimatedDispatchHours: 2,
+      isSharedResource: false,
+      updatedById: supplier1.id,
+    }),
+    upsertInventory({
+      organizationId: butiboriPlant.id,
+      supplierId: null,
+      sparePartId: sickSensor.id,
+      sourceType: INVENTORY_SOURCE_TYPES.SHARED_RESOURCE,
+      partName: sickSensor.partName,
+      partNumber: sickSensor.partNumber,
+      normalizedPartNumber: sickSensor.normalizedPartNumber,
+      manufacturer: sickSensor.manufacturer,
+      normalizedManufacturer: sickSensor.normalizedManufacturer,
+      category: sickSensor.category,
+      machineModels: sickSensor.machineModels,
+      technicalSpecs: sickSensor.technicalSpecs,
+      quantity: 5,
+      reservedQuantity: 0,
+      lowStockThreshold: 1,
+      unitPrice: 1850,
+      warehouseName: 'Orange City Plant Surplus Cribs',
+      longitude: butiboriPlant.longitude,
+      latitude: butiboriPlant.latitude,
+      address: butiboriPlant.address,
+      condition: PART_CONDITIONS.SURPLUS_UNUSED,
+      isAvailable: true,
+      lastStockConfirmedAt: twoHoursAgo,
+      stockConfirmationCount: 2,
+      estimatedDispatchHours: 2,
+      isSharedResource: true,
+      sharingConditions: {
+        terms: 'Return replacement unit within 14 days or settle at cost',
+        returnRequired: true,
+        maxBorrowDays: 14,
+        approvalRequired: true,
+      },
+      updatedById: engineer2.id,
+    }),
+    upsertInventory({
+      organizationId: hingnaFactory.id,
+      supplierId: null,
+      sparePartId: mitsuDrive.id,
+      sourceType: INVENTORY_SOURCE_TYPES.SHARED_RESOURCE,
+      partName: mitsuDrive.partName,
+      partNumber: mitsuDrive.partNumber,
+      normalizedPartNumber: mitsuDrive.normalizedPartNumber,
+      manufacturer: mitsuDrive.manufacturer,
+      normalizedManufacturer: mitsuDrive.normalizedManufacturer,
+      category: mitsuDrive.category,
+      machineModels: mitsuDrive.machineModels,
+      technicalSpecs: mitsuDrive.technicalSpecs,
+      quantity: 1,
+      reservedQuantity: 0,
+      lowStockThreshold: 0,
+      unitPrice: 42500,
+      warehouseName: 'Vidarbha CNC Maintenance Spare Crib',
+      longitude: hingnaFactory.longitude,
+      latitude: hingnaFactory.latitude,
+      address: hingnaFactory.address,
+      condition: PART_CONDITIONS.SURPLUS_UNUSED,
+      isAvailable: true,
+      lastStockConfirmedAt: twoHoursAgo,
+      stockConfirmationCount: 2,
+      estimatedDispatchHours: 1.5,
+      isSharedResource: true,
+      sharingConditions: {
+        terms: 'Emergency inter-factory loan for Nagpur MIDC verified plants',
+        returnRequired: true,
+        maxBorrowDays: 7,
+        approvalRequired: true,
+      },
+      updatedById: engineer1.id,
+    }),
+  ]);
+
+  // 6. Demo Emergency Requests
+  const [openSos, closedSos] = await Promise.all([
+    upsertEmergencyRequest({
       requestCode: 'SOS-DEMO-2027-001',
-      requesterOrgId: hingnaFactory._id,
-      createdBy: engineer1._id,
+      requesterOrgId: hingnaFactory.id,
+      createdById: engineer1.id,
       title: 'CNC Spindle Bearing Breakdown — Line 2',
-      description: 'Our CNC Lathe L-300 requires an SKF 6205-2Z bearing urgently. Need 2 units within 3 hours at MIDC Hingna.',
+      description:
+        'Our CNC Lathe L-300 requires an SKF 6205-2Z bearing urgently. Need 2 units within 3 hours at MIDC Hingna.',
       machineModel: 'CNC Lathe L-300',
       partName: 'Deep Groove Ball Bearing 6205-2Z',
       partNumber: 'SKF-6205-2Z',
@@ -574,7 +709,8 @@ export async function runSeed() {
       urgency: URGENCY_LEVELS.CRITICAL,
       deliveryDeadline: new Date(Date.now() + 3 * 60 * 60 * 1000),
       maxDeliveryHours: 3,
-      factoryLocation: hingnaFactory.location,
+      longitude: hingnaFactory.longitude,
+      latitude: hingnaFactory.latitude,
       address: hingnaFactory.address,
       downtimeCostPerHour: 45000,
       baselineProcurementHours: 24,
@@ -582,20 +718,21 @@ export async function runSeed() {
       elapsedDowntimeHours: 1,
       estimatedRepairHours: 1.5,
       status: EMERGENCY_STATUS.OPEN,
-      notifiedSupplierOrgIds: [hingnaSupplierOrg._id, mihanWarehouseOrg._id, butiboriSupplierOrg._id],
+      notifiedSupplierOrgIds: [hingnaSupplierOrg.id, mihanWarehouseOrg.id, butiboriSupplierOrg.id],
       statusHistory: [
         {
           from: null,
           to: EMERGENCY_STATUS.OPEN,
-          changedBy: engineer1._id,
+          changedBy: engineer1.id,
           reason: 'Demo emergency request created',
+          timestamp: new Date().toISOString(),
         },
       ],
-    },
-    {
+    }),
+    upsertEmergencyRequest({
       requestCode: 'SOS-DEMO-2027-002',
-      requesterOrgId: butiboriPlant._id,
-      createdBy: engineer2._id,
+      requesterOrgId: butiboriPlant.id,
+      createdById: engineer2.id,
       title: 'Hydraulic Press Valve Failure — Bay 1',
       description: 'Bosch Rexroth directional control valve needed for Hydraulic Press HP-200.',
       machineModel: 'Hydraulic Press HP-200',
@@ -608,7 +745,8 @@ export async function runSeed() {
       urgency: URGENCY_LEVELS.HIGH,
       deliveryDeadline: new Date(Date.now() - 2 * 60 * 60 * 1000),
       maxDeliveryHours: 4,
-      factoryLocation: butiboriPlant.location,
+      longitude: butiboriPlant.longitude,
+      latitude: butiboriPlant.latitude,
       address: butiboriPlant.address,
       downtimeCostPerHour: 60000,
       baselineProcurementHours: 20,
@@ -616,80 +754,101 @@ export async function runSeed() {
       elapsedDowntimeHours: 1,
       estimatedRepairHours: 2,
       status: EMERGENCY_STATUS.DELIVERED,
-      acceptedSupplierOrgId: butiboriSupplierOrg._id,
+      acceptedSupplierOrgId: butiboriSupplierOrg.id,
       statusHistory: [
-        { from: null, to: EMERGENCY_STATUS.OPEN, changedBy: engineer2._id, reason: 'Created' },
-        { from: EMERGENCY_STATUS.OPEN, to: EMERGENCY_STATUS.QUOTED, changedBy: supplier2._id, reason: 'Quoted' },
-        { from: EMERGENCY_STATUS.QUOTED, to: EMERGENCY_STATUS.RESERVED, changedBy: engineer2._id, reason: 'Accepted' },
-        { from: EMERGENCY_STATUS.RESERVED, to: EMERGENCY_STATUS.DISPATCHED, changedBy: supplier2._id, reason: 'Dispatched' },
-        { from: EMERGENCY_STATUS.DISPATCHED, to: EMERGENCY_STATUS.DELIVERED, changedBy: engineer2._id, reason: 'Delivered' },
+        { from: null, to: EMERGENCY_STATUS.OPEN, changedBy: engineer2.id, reason: 'Created' },
+        { from: EMERGENCY_STATUS.OPEN, to: EMERGENCY_STATUS.QUOTED, changedBy: supplier2.id, reason: 'Quoted' },
+        { from: EMERGENCY_STATUS.QUOTED, to: EMERGENCY_STATUS.RESERVED, changedBy: engineer2.id, reason: 'Accepted' },
+        { from: EMERGENCY_STATUS.RESERVED, to: EMERGENCY_STATUS.DISPATCHED, changedBy: supplier2.id, reason: 'Dispatched' },
+        { from: EMERGENCY_STATUS.DISPATCHED, to: EMERGENCY_STATUS.DELIVERED, changedBy: engineer2.id, reason: 'Delivered' },
       ],
-    },
+    }),
   ]);
 
-  const historicalResponse = await SupplierResponse.create({
-    emergencyRequestId: closedSos._id,
-    supplierOrgId: butiboriSupplierOrg._id,
-    supplierId: spButibori._id,
-    inventoryId: invButiboriValve._id,
-    respondedBy: supplier2._id,
-    quotedUnitPrice: 14200,
-    availableQuantity: 6,
-    confirmedInStock: true,
-    estimatedDispatchHours: 2.5,
-    notes: 'Ready for immediate pickup or courier from Butibori MIDC',
-    status: 'ACCEPTED',
-  });
-
-  const historicalReservation = await Reservation.create({
-    reservationCode: 'RSV-DEMO-2027-001',
-    inventoryId: invButiboriValve._id,
-    supplierOrgId: butiboriSupplierOrg._id,
-    requesterOrgId: butiboriPlant._id,
-    emergencyRequestId: closedSos._id,
-    supplierResponseId: historicalResponse._id,
-    createdBy: engineer2._id,
-    quantity: 1,
-    unitPrice: 14200,
-    totalAmount: 14200,
-    status: RESERVATION_STATUS.FULFILLED,
-    expiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000),
-    fulfilledAt: new Date(),
-  });
-
-  await EmergencyRequest.updateOne(
-    { _id: closedSos._id },
-    {
-      $set: {
-        acceptedResponseId: historicalResponse._id,
-        activeReservationId: historicalReservation._id,
+  const historicalResponse = await prisma.supplierResponse.upsert({
+    where: {
+      emergencyRequestId_supplierOrgId: {
+        emergencyRequestId: closedSos.id,
+        supplierOrgId: butiboriSupplierOrg.id,
       },
-    }
-  );
-
-  await Notification.create({
-    recipientOrgId: hingnaSupplierOrg._id,
-    type: 'EMERGENCY_REQUEST_CREATED',
-    title: `New Emergency SOS: ${openSos.partName}`,
-    message: `Vidarbha Precision CNC Works needs 2x SKF-6205-2Z within 3h at MIDC Hingna.`,
-    resourceType: 'EmergencyRequest',
-    resourceId: String(openSos._id),
-    payload: { requestCode: openSos.requestCode, urgency: openSos.urgency },
+    },
+    update: {},
+    create: {
+      emergencyRequestId: closedSos.id,
+      supplierOrgId: butiboriSupplierOrg.id,
+      supplierId: spButibori.id,
+      inventoryId: invButiboriValve.id,
+      respondedById: supplier2.id,
+      quotedUnitPrice: 14200,
+      availableQuantity: 6,
+      confirmedInStock: true,
+      estimatedDispatchHours: 2.5,
+      notes: 'Ready for immediate pickup or courier from Butibori MIDC',
+      status: 'ACCEPTED',
+    },
   });
 
-  logger.info('Seed completed successfully', {
+  const historicalReservation = await prisma.reservation.upsert({
+    where: { reservationCode: 'RSV-DEMO-2027-001' },
+    update: {},
+    create: {
+      reservationCode: 'RSV-DEMO-2027-001',
+      inventoryId: invButiboriValve.id,
+      supplierOrgId: butiboriSupplierOrg.id,
+      requesterOrgId: butiboriPlant.id,
+      emergencyRequestId: closedSos.id,
+      supplierResponseId: historicalResponse.id,
+      createdById: engineer2.id,
+      quantity: 1,
+      unitPrice: 14200,
+      totalAmount: 14200,
+      status: RESERVATION_STATUS.FULFILLED,
+      expiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000),
+      fulfilledAt: new Date(),
+    },
+  });
+
+  await prisma.emergencyRequest.update({
+    where: { id: closedSos.id },
+    data: {
+      acceptedResponseId: historicalResponse.id,
+      activeReservationId: historicalReservation.id,
+    },
+  });
+
+  const existingNotif = await prisma.notification.findFirst({
+    where: {
+      recipientOrgId: hingnaSupplierOrg.id,
+      resourceId: String(openSos.id),
+    },
+  });
+  if (!existingNotif) {
+    await prisma.notification.create({
+      data: {
+        recipientOrgId: hingnaSupplierOrg.id,
+        type: 'EMERGENCY_REQUEST_CREATED',
+        title: `New Emergency SOS: ${openSos.partName}`,
+        message: 'Vidarbha Precision CNC Works needs 2x SKF-6205-2Z within 3h at MIDC Hingna.',
+        resourceType: 'EmergencyRequest',
+        resourceId: String(openSos.id),
+        payload: { requestCode: openSos.requestCode, urgency: openSos.urgency },
+      },
+    });
+  }
+
+  logger.info('Seed completed successfully (non-destructive idempotent upsert)', {
     organizations: 5,
     users: 6,
     suppliers: 3,
     spareParts: 8,
     inventoryRecords: 8,
     emergencyRequests: 2,
-    openSosId: String(openSos._id),
+    openSosId: String(openSos.id),
     sampleInventoryIds: {
-      hingna6205: String(invHingna6205._id),
-      mihan6205: String(invMihan6205._id),
-      butiboriAlt6205: String(invButiboriAlt6205._id),
-      mihanMotor: String(invMihanMotor._id),
+      hingna6205: String(invHingna6205.id),
+      mihan6205: String(invMihan6205.id),
+      butiboriAlt6205: String(invButiboriAlt6205.id),
+      mihanMotor: String(invMihanMotor.id),
     },
   });
 

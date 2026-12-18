@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { User } from '../../src/models/User.model.js';
+import { prisma } from '../../src/config/database.js';
 import {
   clearFcmTokenCache,
   getFcmAccessToken,
@@ -54,20 +54,13 @@ describe('Firebase Cloud Messaging (FCM) HTTP v1 service', () => {
   });
 
   it('dispatches FCM v1 notifications and prunes unregistered device tokens', async () => {
-    vi.spyOn(User, 'find').mockReturnValue({
-      select: () => ({
-        lean: vi.fn().mockResolvedValue([
-          {
-            _id: 'u1',
-            fcmTokens: [
-              { token: 'valid-device-token-1234567890' },
-              { token: 'stale-device-token-1234567890' },
-            ],
-          },
-        ]),
-      }),
-    });
-    const updateManySpy = vi.spyOn(User, 'updateMany').mockResolvedValue({ modifiedCount: 1 });
+    vi.spyOn(prisma.userFcmToken, 'findMany').mockResolvedValue([
+      { token: 'valid-device-token-1234567890' },
+      { token: 'stale-device-token-1234567890' },
+    ]);
+    const deleteManySpy = vi
+      .spyOn(prisma.userFcmToken, 'deleteMany')
+      .mockResolvedValue({ count: 1 });
 
     const fetchFn = vi
       .fn()
@@ -100,9 +93,8 @@ describe('Firebase Cloud Messaging (FCM) HTTP v1 service', () => {
     expect(fetchFn.mock.calls[0][0]).toBe(
       'https://fcm.googleapis.com/v1/projects/uptimegrid-db762/messages:send'
     );
-    expect(updateManySpy).toHaveBeenCalledWith(
-      { 'fcmTokens.token': { $in: ['stale-device-token-1234567890'] } },
-      { $pull: { fcmTokens: { token: { $in: ['stale-device-token-1234567890'] } } } }
-    );
+    expect(deleteManySpy).toHaveBeenCalledWith({
+      where: { token: { in: ['stale-device-token-1234567890'] } },
+    });
   });
 });

@@ -3,10 +3,7 @@ import jwt from 'jsonwebtoken';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
-import { User } from '../../src/models/User.model.js';
-import { RefreshSession } from '../../src/models/RefreshSession.model.js';
-import { SupplierProfile } from '../../src/models/SupplierProfile.model.js';
-import { AuditLog } from '../../src/models/AuditLog.model.js';
+import { prisma } from '../../src/config/database.js';
 import { authenticateWithGoogle } from '../../src/services/auth.service.js';
 import { clearGoogleJwksCache } from '../../src/services/googleAuth.service.js';
 import { signAccessToken, signRefreshToken } from '../../src/utils/jwt.js';
@@ -67,15 +64,13 @@ describe('Authentication, RBAC & Ownership Enforcement', () => {
   it('blocks MAINTENANCE_ENGINEER from creating a supplier profile (403)', async () => {
     const userId = '507f1f77bcf86cd799439011';
     const orgId = '507f1f77bcf86cd799439012';
-    vi.spyOn(User, 'findById').mockReturnValue({
-      lean: vi.fn().mockResolvedValue({
-        _id: userId,
-        name: 'Engineer One',
-        email: 'eng@nagpur.in',
-        role: ROLES.MAINTENANCE_ENGINEER,
-        organizationId: orgId,
-        isActive: true,
-      }),
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({
+      id: userId,
+      name: 'Engineer One',
+      email: 'eng@nagpur.in',
+      role: ROLES.MAINTENANCE_ENGINEER,
+      organizationId: orgId,
+      isActive: true,
     });
 
     const token = signAccessToken({ userId, role: ROLES.MAINTENANCE_ENGINEER, organizationId: orgId });
@@ -98,15 +93,13 @@ describe('Authentication, RBAC & Ownership Enforcement', () => {
   it('blocks suppliers from assigning themselves VERIFIED status', async () => {
     const userId = '507f1f77bcf86cd799439011';
     const orgId = '507f1f77bcf86cd799439012';
-    vi.spyOn(User, 'findById').mockReturnValue({
-      lean: vi.fn().mockResolvedValue({
-        _id: userId,
-        name: 'Supplier Rep',
-        email: 'rep@supplier.in',
-        role: ROLES.SUPPLIER,
-        organizationId: orgId,
-        isActive: true,
-      }),
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({
+      id: userId,
+      name: 'Supplier Rep',
+      email: 'rep@supplier.in',
+      role: ROLES.SUPPLIER,
+      organizationId: orgId,
+      isActive: true,
     });
 
     const token = signAccessToken({ userId, role: ROLES.SUPPLIER, organizationId: orgId });
@@ -133,18 +126,16 @@ describe('Authentication, RBAC & Ownership Enforcement', () => {
     const orgB = '507f1f77bcf86cd799439099';
     const supplierId = '507f1f77bcf86cd799439055';
 
-    vi.spyOn(User, 'findById').mockReturnValue({
-      lean: vi.fn().mockResolvedValue({
-        _id: userId,
-        name: 'Supplier A',
-        email: 'a@supplier.in',
-        role: ROLES.SUPPLIER,
-        organizationId: orgA,
-        isActive: true,
-      }),
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValue({
+      id: userId,
+      name: 'Supplier A',
+      email: 'a@supplier.in',
+      role: ROLES.SUPPLIER,
+      organizationId: orgA,
+      isActive: true,
     });
-    vi.spyOn(SupplierProfile, 'findById').mockResolvedValue({
-      _id: supplierId,
+    vi.spyOn(prisma.supplierProfile, 'findUnique').mockResolvedValue({
+      id: supplierId,
       organizationId: orgB,
     });
 
@@ -162,23 +153,24 @@ describe('Authentication, RBAC & Ownership Enforcement', () => {
     const userId = '507f1f77bcf86cd799439011';
     const refresh = signRefreshToken({ userId, familyId: 'fam-reuse' });
 
-    vi.spyOn(RefreshSession, 'findOne').mockResolvedValue({
+    vi.spyOn(prisma.refreshSession, 'findUnique').mockResolvedValue({
+      id: 'sess-1',
       userId,
       tokenFamily: 'fam-reuse',
       revokedAt: new Date(Date.now() - 10000),
       expiresAt: new Date(Date.now() + 100000),
     });
-    const updateManySpy = vi.spyOn(RefreshSession, 'updateMany').mockResolvedValue({ modifiedCount: 2 });
-    vi.spyOn(AuditLog, 'create').mockResolvedValue({});
+    const updateManySpy = vi.spyOn(prisma.refreshSession, 'updateMany').mockResolvedValue({ count: 2 });
+    vi.spyOn(prisma.auditLog, 'create').mockResolvedValue({});
 
     const res = await request(app).post('/api/auth/refresh').send({ refreshToken: refresh });
 
     expect(res.status).toBe(401);
     expect(res.body.error.message).toMatch(/reuse detected/i);
-    expect(updateManySpy).toHaveBeenCalledWith(
-      { tokenFamily: 'fam-reuse', revokedAt: null },
-      expect.objectContaining({ $set: expect.objectContaining({ revokedReason: 'reuse_detected' }) })
-    );
+    expect(updateManySpy).toHaveBeenCalledWith({
+      where: { tokenFamily: 'fam-reuse', revokedAt: null },
+      data: expect.objectContaining({ revokedReason: 'reuse_detected' }),
+    });
   });
 
   it('rejects POST /api/auth/google with missing credential or ADMINISTRATOR role', async () => {
@@ -194,7 +186,7 @@ describe('Authentication, RBAC & Ownership Enforcement', () => {
     expect(adminRes.body.error.code).toBe('FORBIDDEN');
   });
 
-  it('creates user and issues JWT + refresh session for verified Google ID tokens (with mocked models)', async () => {
+  it('creates user and issues JWT + refresh session for verified Google ID tokens (with mocked Prisma)', async () => {
     clearGoogleJwksCache();
     const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
     const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'int-kid', alg: 'RS256', use: 'sig' };
@@ -206,24 +198,19 @@ describe('Authentication, RBAC & Ownership Enforcement', () => {
       { algorithm: 'RS256', keyid: 'int-kid', issuer: 'https://accounts.google.com', audience: clientId, expiresIn: '5m' }
     );
 
-    vi.spyOn(User, 'findOne').mockReturnValue({
-      select: vi.fn().mockResolvedValue(null),
-    });
+    vi.spyOn(prisma.user, 'findFirst').mockResolvedValue(null);
     const createdUser = {
-      _id: '507f1f77bcf86cd799439088',
+      id: '507f1f77bcf86cd799439088',
       name: 'Meera Kulkarni',
       email: 'google.eng@plant.in',
       role: ROLES.MAINTENANCE_ENGINEER,
       organizationId: null,
       authProvider: 'GOOGLE',
       googleId: 'google-sub-1',
-      toObject() {
-        return { ...this, toObject: undefined };
-      },
     };
-    vi.spyOn(User, 'create').mockResolvedValue(createdUser);
-    vi.spyOn(RefreshSession, 'create').mockResolvedValue({});
-    vi.spyOn(AuditLog, 'create').mockResolvedValue({});
+    vi.spyOn(prisma.user, 'create').mockResolvedValue(createdUser);
+    vi.spyOn(prisma.refreshSession, 'create').mockResolvedValue({});
+    vi.spyOn(prisma.auditLog, 'create').mockResolvedValue({});
 
     const res = await authenticateWithGoogle(
       { credential, role: ROLES.MAINTENANCE_ENGINEER },
@@ -233,6 +220,7 @@ describe('Authentication, RBAC & Ownership Enforcement', () => {
 
     expect(res.isNewUser).toBe(true);
     expect(res.user.email).toBe('google.eng@plant.in');
+    expect(res.user._id).toBe('507f1f77bcf86cd799439088');
     expect(res.user.passwordHash).toBeUndefined();
     expect(res.accessToken).toBeTruthy();
     expect(res.refreshToken).toBeTruthy();

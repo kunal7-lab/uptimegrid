@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { prisma, runInTransaction } from '../config/database.js';
 import {
   EMERGENCY_STATUS,
   EMERGENCY_TRANSITIONS,
@@ -7,15 +8,16 @@ import {
   RESERVATION_STATUS,
   ROLES,
 } from '../constants/index.js';
-import { EmergencyRequest } from '../models/EmergencyRequest.model.js';
-import { Inventory } from '../models/Inventory.model.js';
-import { Organization } from '../models/Organization.model.js';
-import { Reservation } from '../models/Reservation.model.js';
-import { SupplierProfile } from '../models/SupplierProfile.model.js';
-import { SupplierResponse } from '../models/SupplierResponse.model.js';
 import { AppError } from '../utils/AppError.js';
 import { buildPaginationMeta } from '../utils/apiResponse.js';
 import { normalizePartNumber, parseTechnicalSpecsInput } from '../utils/partNormalizer.js';
+import {
+  normalizeJsonArray,
+  normalizeJsonObject,
+  toEmergencyRequestDto,
+  toReservationDto,
+  toSupplierResponseDto,
+} from '../utils/prismaMappers.js';
 import { recordAuditLog } from './audit.service.js';
 import { emitDomainEvent } from './eventBus.js';
 import {
@@ -56,30 +58,32 @@ export async function createEmergencyRequest(user, payload, context = {}) {
 
   const idempotencyKey = payload.idempotencyKey || context.idempotencyKey || null;
   if (idempotencyKey) {
-    const existing = await EmergencyRequest.findOne({
-      requesterOrgId: user.organizationId,
-      idempotencyKey,
-    }).lean();
+    const existing = await prisma.emergencyRequest.findUnique({
+      where: {
+        requesterOrgId_idempotencyKey: {
+          requesterOrgId: user.organizationId,
+          idempotencyKey,
+        },
+      },
+    });
     if (existing) {
-      return { request: existing, discoveredMatches: [], idempotentReplay: true };
+      return { request: toEmergencyRequestDto(existing), discoveredMatches: [], idempotentReplay: true };
     }
   }
 
-  const org = await Organization.findById(user.organizationId).lean();
+  const org = await prisma.organization.findUnique({ where: { id: user.organizationId } });
   if (!org) {
     throw new AppError('Requester organization not found', 404, ERROR_CODES.NOT_FOUND);
   }
 
-  const coordinates = payload.coordinates
-    ? [payload.coordinates.longitude, payload.coordinates.latitude]
-    : org.location.coordinates;
+  const longitude = payload.coordinates ? Number(payload.coordinates.longitude) : org.longitude;
+  const latitude = payload.coordinates ? Number(payload.coordinates.latitude) : org.latitude;
 
   const maxDeliveryHours = payload.maxDeliveryHours || 6;
   const deliveryDeadline = payload.deliveryDeadline
     ? new Date(payload.deliveryDeadline)
     : new Date(Date.now() + maxDeliveryHours * 60 * 60 * 1000);
 
-  // Discover relevant suppliers & inventory candidates for immediate routing
   let discoveredMatches = [];
   let notifiedSupplierOrgIds = [];
   try {
@@ -92,7 +96,7 @@ export async function createEmergencyRequest(user, payload, context = {}) {
       technicalSpecs: payload.technicalSpecs,
       quantity: payload.requiredQuantity,
       maxDeliveryHours,
-      coordinates: { longitude: coordinates[0], latitude: coordinates[1] },
+      coordinates: { longitude, latitude },
       radiusKm: payload.searchRadiusKm || 150,
     });
     discoveredMatches = [
@@ -110,49 +114,55 @@ export async function createEmergencyRequest(user, payload, context = {}) {
     discoveredMatches = [];
   }
 
-  const requestDoc = await EmergencyRequest.create({
-    requestCode: generateRequestCode(),
-    requesterOrgId: user.organizationId,
-    createdBy: user.id,
-    title: payload.title || `Emergency: ${payload.partName}`,
-    description: payload.description,
-    machineModel: payload.machineModel,
-    partName: payload.partName,
-    partNumber: payload.partNumber,
-    normalizedPartNumber: payload.partNumber ? normalizePartNumber(payload.partNumber) : undefined,
-    manufacturer: payload.manufacturer,
-    category: payload.category,
-    technicalSpecs: parseTechnicalSpecsInput(payload.technicalSpecs),
-    requiredQuantity: payload.requiredQuantity,
-    urgency: payload.urgency,
-    deliveryDeadline,
-    maxDeliveryHours,
-    factoryLocation: { type: 'Point', coordinates },
-    address: payload.address || {
-      line1: org.address?.line1,
-      city: org.address?.city,
-      state: org.address?.state,
-      industrialZone: org.address?.industrialZone,
-    },
-    downtimeCostPerHour: payload.downtimeCostPerHour ?? 0,
-    baselineProcurementHours: payload.baselineProcurementHours ?? 24,
-    proposedProcurementHours: payload.proposedProcurementHours ?? maxDeliveryHours,
-    elapsedDowntimeHours: payload.elapsedDowntimeHours ?? 0,
-    estimatedRepairHours: payload.estimatedRepairHours ?? 2,
-    status: EMERGENCY_STATUS.OPEN,
-    notifiedSupplierOrgIds,
-    images: payload.images || [],
-    statusHistory: [
-      {
-        from: null,
-        to: EMERGENCY_STATUS.OPEN,
-        changedBy: user.id,
-        reason: 'Emergency request created',
+  const created = await prisma.emergencyRequest.create({
+    data: {
+      requestCode: generateRequestCode(),
+      requesterOrgId: user.organizationId,
+      createdById: user.id,
+      title: payload.title || `Emergency: ${payload.partName}`,
+      description: payload.description || null,
+      machineModel: payload.machineModel || null,
+      partName: payload.partName,
+      partNumber: payload.partNumber || null,
+      normalizedPartNumber: payload.partNumber ? normalizePartNumber(payload.partNumber) : null,
+      manufacturer: payload.manufacturer || null,
+      category: payload.category || null,
+      technicalSpecs: parseTechnicalSpecsInput(payload.technicalSpecs),
+      requiredQuantity: payload.requiredQuantity,
+      urgency: payload.urgency,
+      deliveryDeadline,
+      maxDeliveryHours,
+      longitude,
+      latitude,
+      address: payload.address || {
+        line1: org.address?.line1,
+        city: org.address?.city,
+        state: org.address?.state,
+        industrialZone: org.address?.industrialZone,
       },
-    ],
-    expiresAt: new Date(deliveryDeadline.getTime() + 12 * 60 * 60 * 1000),
-    ...(idempotencyKey ? { idempotencyKey } : {}),
+      downtimeCostPerHour: payload.downtimeCostPerHour ?? 0,
+      baselineProcurementHours: payload.baselineProcurementHours ?? 24,
+      proposedProcurementHours: payload.proposedProcurementHours ?? maxDeliveryHours,
+      elapsedDowntimeHours: payload.elapsedDowntimeHours ?? 0,
+      estimatedRepairHours: payload.estimatedRepairHours ?? 2,
+      status: EMERGENCY_STATUS.OPEN,
+      notifiedSupplierOrgIds,
+      images: payload.images || [],
+      statusHistory: [
+        {
+          from: null,
+          to: EMERGENCY_STATUS.OPEN,
+          changedBy: user.id,
+          reason: 'Emergency request created',
+          timestamp: new Date().toISOString(),
+        },
+      ],
+      expiresAt: new Date(deliveryDeadline.getTime() + 12 * 60 * 60 * 1000),
+      ...(idempotencyKey ? { idempotencyKey } : {}),
+    },
   });
+
+  const dto = toEmergencyRequestDto(created);
 
   await recordAuditLog({
     actorUserId: user.id,
@@ -160,10 +170,10 @@ export async function createEmergencyRequest(user, payload, context = {}) {
     organizationId: user.organizationId,
     action: 'EMERGENCY_REQUEST_CREATED',
     resourceType: 'EmergencyRequest',
-    resourceId: requestDoc._id,
+    resourceId: dto.id,
     metadata: {
-      requestCode: requestDoc.requestCode,
-      urgency: requestDoc.urgency,
+      requestCode: dto.requestCode,
+      urgency: dto.urgency,
       notifiedSuppliersCount: notifiedSupplierOrgIds.length,
     },
     ipAddress: context.ipAddress,
@@ -171,12 +181,12 @@ export async function createEmergencyRequest(user, payload, context = {}) {
   });
 
   emitDomainEvent(NOTIFICATION_TYPES.EMERGENCY_REQUEST_CREATED, {
-    request: requestDoc.toObject(),
+    request: dto,
     targetOrgIds: notifiedSupplierOrgIds.map(String),
   });
 
   return {
-    request: requestDoc.toObject(),
+    request: dto,
     discoveredMatches,
     idempotentReplay: false,
   };
@@ -184,10 +194,10 @@ export async function createEmergencyRequest(user, payload, context = {}) {
 
 export async function listEmergencyRequests(user, query) {
   const { page = 1, limit = 20, status, urgency, scope } = query;
-  const filter = {};
+  const where = {};
 
-  if (status) filter.status = status;
-  if (urgency) filter.urgency = urgency;
+  if (status) where.status = status;
+  if (urgency) where.urgency = urgency;
 
   if (user.role !== ROLES.ADMINISTRATOR) {
     if (!user.organizationId) {
@@ -195,53 +205,70 @@ export async function listEmergencyRequests(user, query) {
     }
 
     if (user.role === ROLES.MAINTENANCE_ENGINEER) {
-      filter.requesterOrgId = user.organizationId;
+      where.requesterOrgId = user.organizationId;
     } else if (scope === 'mine') {
-      filter.$or = [
+      where.OR = [
         { requesterOrgId: user.organizationId },
         { acceptedSupplierOrgId: user.organizationId },
       ];
     } else {
-      // Suppliers & Warehouse Managers can view their own requests, notified requests, or open network SOS
-      filter.$or = [
+      where.OR = [
         { requesterOrgId: user.organizationId },
         { acceptedSupplierOrgId: user.organizationId },
-        { notifiedSupplierOrgIds: user.organizationId },
-        { status: { $in: [EMERGENCY_STATUS.OPEN, EMERGENCY_STATUS.QUOTED] } },
+        { notifiedSupplierOrgIds: { has: user.organizationId } },
+        { status: { in: [EMERGENCY_STATUS.OPEN, EMERGENCY_STATUS.QUOTED] } },
       ];
     }
   }
 
   const skip = (page - 1) * limit;
   const [items, total] = await Promise.all([
-    EmergencyRequest.find(filter)
-      .populate('requesterOrgId', 'name type address')
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .lean(),
-    EmergencyRequest.countDocuments(filter),
+    prisma.emergencyRequest.findMany({
+      where,
+      include: {
+        requesterOrg: {
+          select: { id: true, name: true, type: true, address: true, longitude: true, latitude: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take: limit,
+    }),
+    prisma.emergencyRequest.count({ where }),
   ]);
 
   return {
-    items,
+    items: items.map(toEmergencyRequestDto),
     meta: buildPaginationMeta({ page, limit, total }),
   };
 }
 
 export async function getEmergencyRequestById(user, requestId) {
-  const reqDoc = await EmergencyRequest.findById(requestId)
-    .populate('requesterOrgId', 'name type address contactPhone')
-    .populate('acceptedResponseId')
-    .populate('activeReservationId')
-    .lean();
+  const reqDoc = await prisma.emergencyRequest.findUnique({
+    where: { id: requestId },
+    include: {
+      requesterOrg: {
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          address: true,
+          contactPhone: true,
+          longitude: true,
+          latitude: true,
+        },
+      },
+      acceptedResponse: true,
+      activeReservation: true,
+    },
+  });
 
   if (!reqDoc) {
     throw new AppError('Emergency request not found', 404, ERROR_CODES.NOT_FOUND);
   }
 
   const orgId = user.organizationId ? String(user.organizationId) : null;
-  const isRequester = orgId && String(reqDoc.requesterOrgId?._id || reqDoc.requesterOrgId) === orgId;
+  const isRequester = orgId && String(reqDoc.requesterOrgId) === orgId;
   const isAcceptedSupplier = orgId && String(reqDoc.acceptedSupplierOrgId) === orgId;
   const isNotifiedSupplier =
     orgId && (reqDoc.notifiedSupplierOrgIds || []).some((id) => String(id) === orgId);
@@ -259,24 +286,31 @@ export async function getEmergencyRequestById(user, requestId) {
     throw new AppError('You do not have access to this emergency request', 403, ERROR_CODES.FORBIDDEN);
   }
 
-  const responseFilter = { emergencyRequestId: requestId };
-  if (
-    user.role !== ROLES.ADMINISTRATOR &&
-    !isRequester &&
-    orgId
-  ) {
-    // Suppliers only see their own quotations on a request, never competitors' prices
-    responseFilter.supplierOrgId = orgId;
+  const responseWhere = { emergencyRequestId: requestId };
+  if (user.role !== ROLES.ADMINISTRATOR && !isRequester && orgId) {
+    responseWhere.supplierOrgId = orgId;
   }
 
-  const responses = await SupplierResponse.find(responseFilter)
-    .populate('supplierId', 'displayName verificationStatus averageDispatchHours')
-    .sort({ createdAt: -1 })
-    .lean();
+  const responses = await prisma.supplierResponse.findMany({
+    where: responseWhere,
+    include: {
+      supplier: {
+        select: {
+          id: true,
+          displayName: true,
+          verificationStatus: true,
+          averageDispatchHours: true,
+          longitude: true,
+          latitude: true,
+        },
+      },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
 
   return {
-    request: reqDoc,
-    responses,
+    request: toEmergencyRequestDto(reqDoc),
+    responses: responses.map(toSupplierResponseDto),
   };
 }
 
@@ -285,7 +319,7 @@ export async function submitSupplierResponse(user, requestId, payload, context =
     throw new AppError('Organization membership required to respond', 403, ERROR_CODES.FORBIDDEN);
   }
 
-  const emergencyReq = await EmergencyRequest.findById(requestId);
+  const emergencyReq = await prisma.emergencyRequest.findUnique({ where: { id: requestId } });
   if (!emergencyReq) {
     throw new AppError('Emergency request not found', 404, ERROR_CODES.NOT_FOUND);
   }
@@ -307,7 +341,7 @@ export async function submitSupplierResponse(user, requestId, payload, context =
   }
 
   if (payload.inventoryId) {
-    const inv = await Inventory.findById(payload.inventoryId).lean();
+    const inv = await prisma.inventory.findUnique({ where: { id: payload.inventoryId } });
     if (!inv || String(inv.organizationId) !== String(user.organizationId)) {
       throw new AppError(
         'Referenced inventory item does not belong to your organization',
@@ -316,17 +350,24 @@ export async function submitSupplierResponse(user, requestId, payload, context =
       );
     }
     if (payload.confirmedInStock) {
-      await Inventory.updateOne(
-        { _id: inv._id },
-        { $set: { lastStockConfirmedAt: new Date() }, $inc: { stockConfirmationCount: 1 } }
-      );
+      await prisma.inventory.update({
+        where: { id: inv.id },
+        data: {
+          lastStockConfirmedAt: new Date(),
+          stockConfirmationCount: { increment: 1 },
+        },
+      });
     }
   }
 
-  const existingQuote = await SupplierResponse.findOne({
-    emergencyRequestId: requestId,
-    supplierOrgId: user.organizationId,
-  }).lean();
+  const existingQuote = await prisma.supplierResponse.findUnique({
+    where: {
+      emergencyRequestId_supplierOrgId: {
+        emergencyRequestId: requestId,
+        supplierOrgId: user.organizationId,
+      },
+    },
+  });
 
   if (existingQuote) {
     throw new AppError(
@@ -336,36 +377,53 @@ export async function submitSupplierResponse(user, requestId, payload, context =
     );
   }
 
-  const supplierProfile = await SupplierProfile.findOne({
-    organizationId: user.organizationId,
-  }).lean();
-
-  const responseDoc = await SupplierResponse.create({
-    emergencyRequestId: requestId,
-    supplierOrgId: user.organizationId,
-    supplierId: supplierProfile?._id || null,
-    inventoryId: payload.inventoryId || null,
-    respondedBy: user.id,
-    quotedUnitPrice: payload.quotedUnitPrice,
-    currency: payload.currency || 'INR',
-    availableQuantity: payload.availableQuantity,
-    confirmedInStock: payload.confirmedInStock ?? true,
-    estimatedDispatchHours: payload.estimatedDispatchHours,
-    notes: payload.notes,
-    status: 'SUBMITTED',
+  const supplierProfile = await prisma.supplierProfile.findUnique({
+    where: { organizationId: user.organizationId },
   });
 
-  if (emergencyReq.status === EMERGENCY_STATUS.OPEN) {
-    assertEmergencyTransition(EMERGENCY_STATUS.OPEN, EMERGENCY_STATUS.QUOTED);
-    emergencyReq.status = EMERGENCY_STATUS.QUOTED;
-    emergencyReq.statusHistory.push({
-      from: EMERGENCY_STATUS.OPEN,
-      to: EMERGENCY_STATUS.QUOTED,
-      changedBy: user.id,
-      reason: 'First supplier quotation received',
+  const { responseDoc, updatedEmergencyReq } = await runInTransaction(async (tx) => {
+    const createdResp = await tx.supplierResponse.create({
+      data: {
+        emergencyRequestId: requestId,
+        supplierOrgId: user.organizationId,
+        supplierId: supplierProfile?.id || null,
+        inventoryId: payload.inventoryId || null,
+        respondedById: user.id,
+        quotedUnitPrice: payload.quotedUnitPrice,
+        currency: payload.currency || 'INR',
+        availableQuantity: payload.availableQuantity,
+        confirmedInStock: payload.confirmedInStock ?? true,
+        estimatedDispatchHours: payload.estimatedDispatchHours,
+        notes: payload.notes || null,
+        status: 'SUBMITTED',
+      },
     });
-    await emergencyReq.save();
-  }
+
+    let nextReq = emergencyReq;
+    if (emergencyReq.status === EMERGENCY_STATUS.OPEN) {
+      assertEmergencyTransition(EMERGENCY_STATUS.OPEN, EMERGENCY_STATUS.QUOTED);
+      const history = normalizeJsonArray(emergencyReq.statusHistory);
+      history.push({
+        from: EMERGENCY_STATUS.OPEN,
+        to: EMERGENCY_STATUS.QUOTED,
+        changedBy: user.id,
+        reason: 'First supplier quotation received',
+        timestamp: new Date().toISOString(),
+      });
+      nextReq = await tx.emergencyRequest.update({
+        where: { id: requestId },
+        data: {
+          status: EMERGENCY_STATUS.QUOTED,
+          statusHistory: history,
+        },
+      });
+    }
+
+    return { responseDoc: createdResp, updatedEmergencyReq: nextReq };
+  });
+
+  const respDto = toSupplierResponseDto(responseDoc);
+  const reqDto = toEmergencyRequestDto(updatedEmergencyReq);
 
   await recordAuditLog({
     actorUserId: user.id,
@@ -373,23 +431,23 @@ export async function submitSupplierResponse(user, requestId, payload, context =
     organizationId: user.organizationId,
     action: 'SUPPLIER_RESPONSE_SUBMITTED',
     resourceType: 'SupplierResponse',
-    resourceId: responseDoc._id,
+    resourceId: respDto.id,
     metadata: { emergencyRequestId: requestId },
     ipAddress: context.ipAddress,
     requestId: context.requestId,
   });
 
   emitDomainEvent(NOTIFICATION_TYPES.SUPPLIER_RESPONSE_SUBMITTED, {
-    request: emergencyReq.toObject(),
-    response: responseDoc.toObject(),
-    targetOrgIds: [String(emergencyReq.requesterOrgId)],
+    request: reqDto,
+    response: respDto,
+    targetOrgIds: [String(reqDto.requesterOrgId)],
   });
 
-  return responseDoc.toObject();
+  return respDto;
 }
 
 export async function acceptSupplierResponse(user, requestId, payload, context = {}) {
-  const existingReq = await EmergencyRequest.findById(requestId).lean();
+  const existingReq = await prisma.emergencyRequest.findUnique({ where: { id: requestId } });
   if (!existingReq) {
     throw new AppError('Emergency request not found', 404, ERROR_CODES.NOT_FOUND);
   }
@@ -404,15 +462,18 @@ export async function acceptSupplierResponse(user, requestId, payload, context =
     );
   }
 
-  // Idempotent replay if already accepted with the exact same responseId
   if (
     existingReq.status === EMERGENCY_STATUS.RESERVED &&
     String(existingReq.acceptedResponseId) === String(payload.responseId)
   ) {
     const reservation = existingReq.activeReservationId
-      ? await Reservation.findById(existingReq.activeReservationId).lean()
+      ? await prisma.reservation.findUnique({ where: { id: existingReq.activeReservationId } })
       : null;
-    return { request: existingReq, reservation, idempotentReplay: true };
+    return {
+      request: toEmergencyRequestDto(existingReq),
+      reservation: reservation ? toReservationDto(reservation) : null,
+      idempotentReplay: true,
+    };
   }
 
   if (![EMERGENCY_STATUS.OPEN, EMERGENCY_STATUS.QUOTED].includes(existingReq.status)) {
@@ -423,41 +484,52 @@ export async function acceptSupplierResponse(user, requestId, payload, context =
     );
   }
 
-  const chosenResponse = await SupplierResponse.findOne({
-    _id: payload.responseId,
-    emergencyRequestId: requestId,
-    status: 'SUBMITTED',
+  const chosenResponse = await prisma.supplierResponse.findFirst({
+    where: {
+      id: payload.responseId,
+      emergencyRequestId: requestId,
+      status: 'SUBMITTED',
+    },
   });
 
   if (!chosenResponse) {
-    throw new AppError('Valid submitted supplier quotation not found for this request', 404, ERROR_CODES.NOT_FOUND);
+    throw new AppError(
+      'Valid submitted supplier quotation not found for this request',
+      404,
+      ERROR_CODES.NOT_FOUND
+    );
   }
 
-  // Atomically claim acceptedResponseId to prevent duplicate acceptance race conditions
-  const lockedReq = await EmergencyRequest.findOneAndUpdate(
-    {
-      _id: requestId,
-      status: { $in: [EMERGENCY_STATUS.OPEN, EMERGENCY_STATUS.QUOTED] },
-      acceptedResponseId: null,
-    },
-    {
-      $set: {
+  // Atomic SQL claim prevents duplicate quotation acceptance under concurrent requests
+  const lockedReq = await runInTransaction(async (tx) => {
+    const current = await tx.emergencyRequest.findUnique({ where: { id: requestId } });
+    const nextHistory = [
+      ...normalizeJsonArray(current?.statusHistory),
+      {
+        from: existingReq.status,
+        to: EMERGENCY_STATUS.RESERVED,
+        changedBy: user.id,
+        reason: `Accepted quotation ${chosenResponse.id}`,
+        timestamp: new Date().toISOString(),
+      },
+    ];
+    const updatedCount = await tx.emergencyRequest.updateMany({
+      where: {
+        id: requestId,
+        status: { in: [EMERGENCY_STATUS.OPEN, EMERGENCY_STATUS.QUOTED] },
+        acceptedResponseId: null,
+      },
+      data: {
         status: EMERGENCY_STATUS.RESERVED,
-        acceptedResponseId: chosenResponse._id,
+        acceptedResponseId: chosenResponse.id,
         acceptedSupplierOrgId: chosenResponse.supplierOrgId,
         proposedProcurementHours: chosenResponse.estimatedDispatchHours,
+        statusHistory: nextHistory,
       },
-      $push: {
-        statusHistory: {
-          from: existingReq.status,
-          to: EMERGENCY_STATUS.RESERVED,
-          changedBy: user.id,
-          reason: `Accepted quotation ${chosenResponse._id}`,
-        },
-      },
-    },
-    { new: true }
-  );
+    });
+    if (updatedCount.count === 0) return null;
+    return tx.emergencyRequest.findUnique({ where: { id: requestId } });
+  });
 
   if (!lockedReq) {
     throw new AppError(
@@ -468,6 +540,7 @@ export async function acceptSupplierResponse(user, requestId, payload, context =
   }
 
   let reservation = null;
+  let finalReq = lockedReq;
   if (chosenResponse.inventoryId) {
     try {
       const rsvResult = await createReservation(
@@ -480,47 +553,59 @@ export async function acceptSupplierResponse(user, requestId, payload, context =
           inventoryId: String(chosenResponse.inventoryId),
           quantity: existingReq.requiredQuantity,
           unitPriceOverride: chosenResponse.quotedUnitPrice,
-          emergencyRequestId: String(existingReq._id),
-          supplierResponseId: String(chosenResponse._id),
-          expiresInHours: payload.expiresInHours || Math.max(6, Math.ceil(existingReq.maxDeliveryHours * 2)),
-          idempotencyKey: payload.idempotencyKey || `accept-${requestId}-${chosenResponse._id}`,
+          emergencyRequestId: String(existingReq.id),
+          supplierResponseId: String(chosenResponse.id),
+          expiresInHours:
+            payload.expiresInHours || Math.max(6, Math.ceil(existingReq.maxDeliveryHours * 2)),
+          idempotencyKey: payload.idempotencyKey || `accept-${requestId}-${chosenResponse.id}`,
         },
         context
       );
       reservation = rsvResult.reservation;
-      lockedReq.activeReservationId = reservation._id;
-      await lockedReq.save();
+      finalReq = await prisma.emergencyRequest.update({
+        where: { id: lockedReq.id },
+        data: { activeReservationId: reservation.id },
+      });
     } catch (err) {
-      // Roll back acceptance lock if stock reservation fails
-      await EmergencyRequest.updateOne(
-        { _id: requestId, acceptedResponseId: chosenResponse._id },
+      const rollbackHistory = [
+        ...normalizeJsonArray(lockedReq.statusHistory),
         {
-          $set: {
-            status: existingReq.status,
-            acceptedResponseId: null,
-            acceptedSupplierOrgId: null,
-          },
-          $push: {
-            statusHistory: {
-              from: EMERGENCY_STATUS.RESERVED,
-              to: existingReq.status,
-              changedBy: user.id,
-              reason: `Rolled back acceptance because stock reservation failed: ${err.message}`,
-            },
-          },
-        }
-      );
+          from: EMERGENCY_STATUS.RESERVED,
+          to: existingReq.status,
+          changedBy: user.id,
+          reason: `Rolled back acceptance because stock reservation failed: ${err.message}`,
+          timestamp: new Date().toISOString(),
+        },
+      ];
+      await prisma.emergencyRequest.updateMany({
+        where: { id: requestId, acceptedResponseId: chosenResponse.id },
+        data: {
+          status: existingReq.status,
+          acceptedResponseId: null,
+          acceptedSupplierOrgId: null,
+          statusHistory: rollbackHistory,
+        },
+      });
       throw err;
     }
   }
 
   await Promise.all([
-    SupplierResponse.updateOne({ _id: chosenResponse._id }, { $set: { status: 'ACCEPTED' } }),
-    SupplierResponse.updateMany(
-      { emergencyRequestId: requestId, _id: { $ne: chosenResponse._id }, status: 'SUBMITTED' },
-      { $set: { status: 'REJECTED' } }
-    ),
+    prisma.supplierResponse.update({
+      where: { id: chosenResponse.id },
+      data: { status: 'ACCEPTED' },
+    }),
+    prisma.supplierResponse.updateMany({
+      where: {
+        emergencyRequestId: requestId,
+        id: { not: chosenResponse.id },
+        status: 'SUBMITTED',
+      },
+      data: { status: 'REJECTED' },
+    }),
   ]);
+
+  const finalDto = toEmergencyRequestDto(finalReq);
 
   await recordAuditLog({
     actorUserId: user.id,
@@ -528,30 +613,30 @@ export async function acceptSupplierResponse(user, requestId, payload, context =
     organizationId: user.organizationId,
     action: 'EMERGENCY_QUOTATION_ACCEPTED',
     resourceType: 'EmergencyRequest',
-    resourceId: lockedReq._id,
+    resourceId: finalDto.id,
     metadata: {
-      responseId: chosenResponse._id,
-      reservationId: reservation?._id || null,
+      responseId: chosenResponse.id,
+      reservationId: reservation?.id || null,
     },
     ipAddress: context.ipAddress,
     requestId: context.requestId,
   });
 
   emitDomainEvent(NOTIFICATION_TYPES.QUOTATION_ACCEPTED, {
-    request: lockedReq.toObject(),
+    request: finalDto,
     reservation,
     targetOrgIds: [String(chosenResponse.supplierOrgId), String(existingReq.requesterOrgId)],
   });
 
   return {
-    request: lockedReq.toObject(),
+    request: finalDto,
     reservation,
     idempotentReplay: false,
   };
 }
 
 export async function cancelEmergencyRequest(user, requestId, reason = 'Cancelled by requester', context = {}) {
-  const emergencyReq = await EmergencyRequest.findById(requestId);
+  const emergencyReq = await prisma.emergencyRequest.findUnique({ where: { id: requestId } });
   if (!emergencyReq) {
     throw new AppError('Emergency request not found', 404, ERROR_CODES.NOT_FOUND);
   }
@@ -566,20 +651,34 @@ export async function cancelEmergencyRequest(user, requestId, reason = 'Cancelle
   const previousStatus = emergencyReq.status;
 
   if (emergencyReq.activeReservationId) {
-    const rsv = await Reservation.findById(emergencyReq.activeReservationId).lean();
+    const rsv = await prisma.reservation.findUnique({
+      where: { id: emergencyReq.activeReservationId },
+    });
     if (rsv && rsv.status === RESERVATION_STATUS.ACTIVE) {
-      await cancelReservation(user, String(rsv._id), `Emergency request cancelled: ${reason}`, context);
+      await cancelReservation(user, String(rsv.id), `Emergency request cancelled: ${reason}`, context);
     }
   }
 
-  emergencyReq.status = EMERGENCY_STATUS.CANCELLED;
-  emergencyReq.statusHistory.push({
-    from: previousStatus,
-    to: EMERGENCY_STATUS.CANCELLED,
-    changedBy: user.id,
-    reason,
+  const nextHistory = [
+    ...normalizeJsonArray(emergencyReq.statusHistory),
+    {
+      from: previousStatus,
+      to: EMERGENCY_STATUS.CANCELLED,
+      changedBy: user.id,
+      reason,
+      timestamp: new Date().toISOString(),
+    },
+  ];
+
+  const updated = await prisma.emergencyRequest.update({
+    where: { id: requestId },
+    data: {
+      status: EMERGENCY_STATUS.CANCELLED,
+      statusHistory: nextHistory,
+    },
   });
-  await emergencyReq.save();
+
+  const dto = toEmergencyRequestDto(updated);
 
   await recordAuditLog({
     actorUserId: user.id,
@@ -587,26 +686,26 @@ export async function cancelEmergencyRequest(user, requestId, reason = 'Cancelle
     organizationId: user.organizationId,
     action: 'EMERGENCY_REQUEST_CANCELLED',
     resourceType: 'EmergencyRequest',
-    resourceId: emergencyReq._id,
+    resourceId: dto.id,
     metadata: { previousStatus, reason },
     ipAddress: context.ipAddress,
     requestId: context.requestId,
   });
 
   const targetOrgIds = [
-    String(emergencyReq.requesterOrgId),
-    ...(emergencyReq.acceptedSupplierOrgId ? [String(emergencyReq.acceptedSupplierOrgId)] : []),
+    String(dto.requesterOrgId),
+    ...(dto.acceptedSupplierOrgId ? [String(dto.acceptedSupplierOrgId)] : []),
   ];
   emitDomainEvent(NOTIFICATION_TYPES.REQUEST_STATUS_CHANGED, {
-    request: emergencyReq.toObject(),
+    request: dto,
     targetOrgIds,
   });
 
-  return emergencyReq.toObject();
+  return dto;
 }
 
 export async function updateEmergencyRequestStatus(user, requestId, payload, context = {}) {
-  const emergencyReq = await EmergencyRequest.findById(requestId);
+  const emergencyReq = await prisma.emergencyRequest.findUnique({ where: { id: requestId } });
   if (!emergencyReq) {
     throw new AppError('Emergency request not found', 404, ERROR_CODES.NOT_FOUND);
   }
@@ -644,38 +743,56 @@ export async function updateEmergencyRequestStatus(user, requestId, payload, con
   }
 
   const previousStatus = emergencyReq.status;
+  let nextDispatchDetails = emergencyReq.dispatchDetails
+    ? normalizeJsonObject(emergencyReq.dispatchDetails)
+    : null;
 
   if (nextStatus === EMERGENCY_STATUS.DISPATCHED) {
-    emergencyReq.dispatchDetails = {
-      ...(emergencyReq.dispatchDetails?.toObject?.() || {}),
+    nextDispatchDetails = {
+      ...(nextDispatchDetails || {}),
       ...(payload.dispatchDetails || {}),
-      dispatchedAt: new Date(),
+      dispatchedAt: new Date().toISOString(),
     };
   }
 
   if (nextStatus === EMERGENCY_STATUS.DELIVERED) {
-    emergencyReq.dispatchDetails = {
-      ...(emergencyReq.dispatchDetails?.toObject?.() || {}),
+    nextDispatchDetails = {
+      ...(nextDispatchDetails || {}),
       ...(payload.dispatchDetails || {}),
-      deliveredAt: new Date(),
+      deliveredAt: new Date().toISOString(),
     };
 
     if (emergencyReq.activeReservationId) {
-      const rsv = await Reservation.findById(emergencyReq.activeReservationId).lean();
+      const rsv = await prisma.reservation.findUnique({
+        where: { id: emergencyReq.activeReservationId },
+      });
       if (rsv && rsv.status === RESERVATION_STATUS.ACTIVE) {
-        await fulfillReservation(user, String(rsv._id), context);
+        await fulfillReservation(user, String(rsv.id), context);
       }
     }
   }
 
-  emergencyReq.status = nextStatus;
-  emergencyReq.statusHistory.push({
-    from: previousStatus,
-    to: nextStatus,
-    changedBy: user.id,
-    reason: payload.reason || `Transitioned to ${nextStatus}`,
+  const nextHistory = [
+    ...normalizeJsonArray(emergencyReq.statusHistory),
+    {
+      from: previousStatus,
+      to: nextStatus,
+      changedBy: user.id,
+      reason: payload.reason || `Transitioned to ${nextStatus}`,
+      timestamp: new Date().toISOString(),
+    },
+  ];
+
+  const updated = await prisma.emergencyRequest.update({
+    where: { id: requestId },
+    data: {
+      status: nextStatus,
+      ...(nextDispatchDetails ? { dispatchDetails: nextDispatchDetails } : {}),
+      statusHistory: nextHistory,
+    },
   });
-  await emergencyReq.save();
+
+  const dto = toEmergencyRequestDto(updated);
 
   await recordAuditLog({
     actorUserId: user.id,
@@ -683,7 +800,7 @@ export async function updateEmergencyRequestStatus(user, requestId, payload, con
     organizationId: user.organizationId,
     action: 'EMERGENCY_STATUS_UPDATED',
     resourceType: 'EmergencyRequest',
-    resourceId: emergencyReq._id,
+    resourceId: dto.id,
     metadata: { from: previousStatus, to: nextStatus },
     ipAddress: context.ipAddress,
     requestId: context.requestId,
@@ -695,13 +812,13 @@ export async function updateEmergencyRequestStatus(user, requestId, payload, con
       : NOTIFICATION_TYPES.REQUEST_STATUS_CHANGED;
 
   const targetOrgIds = [
-    String(emergencyReq.requesterOrgId),
-    ...(emergencyReq.acceptedSupplierOrgId ? [String(emergencyReq.acceptedSupplierOrgId)] : []),
+    String(dto.requesterOrgId),
+    ...(dto.acceptedSupplierOrgId ? [String(dto.acceptedSupplierOrgId)] : []),
   ];
   emitDomainEvent(eventType, {
-    request: emergencyReq.toObject(),
+    request: dto,
     targetOrgIds,
   });
 
-  return emergencyReq.toObject();
+  return dto;
 }

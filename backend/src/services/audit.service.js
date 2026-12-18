@@ -1,4 +1,4 @@
-import { AuditLog } from '../models/AuditLog.model.js';
+import { prisma } from '../config/database.js';
 import { logger, redactSensitive } from '../utils/logger.js';
 
 export async function recordAuditLog({
@@ -14,17 +14,19 @@ export async function recordAuditLog({
   requestId = null,
 }) {
   try {
-    await AuditLog.create({
-      actorUserId,
-      actorRole,
-      organizationId,
-      action,
-      resourceType,
-      resourceId: resourceId ? String(resourceId) : null,
-      status,
-      metadata: redactSensitive(metadata),
-      ipAddress,
-      requestId,
+    await prisma.auditLog.create({
+      data: {
+        actorUserId: actorUserId || null,
+        actorRole: actorRole || null,
+        organizationId: organizationId || null,
+        action,
+        resourceType,
+        resourceId: resourceId ? String(resourceId) : null,
+        status,
+        metadata: redactSensitive(metadata),
+        ipAddress: ipAddress || null,
+        requestId: requestId || null,
+      },
     });
   } catch (err) {
     logger.warn('Failed to persist audit log', {

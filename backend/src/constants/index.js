@@ -127,6 +127,13 @@ export const STOCK_CONFIDENCE_LABELS = Object.freeze({
   STALE_INVENTORY: 'Stale inventory',
 });
 
+export const IMAGE_CATEGORIES = Object.freeze([
+  'SPARE_PART',
+  'DAMAGED_MACHINERY',
+  'EMERGENCY_SOS',
+  'SUPPLIER_PRODUCT',
+]);
+
 export const ERROR_CODES = Object.freeze({
   VALIDATION_ERROR: 'VALIDATION_ERROR',
   UNAUTHORIZED: 'UNAUTHORIZED',

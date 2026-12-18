@@ -18,7 +18,7 @@ export async function startServer() {
   try {
     await connectDatabase();
   } catch (err) {
-    logger.error('Failed to connect to MongoDB during startup', { error: err });
+    logger.error('Failed to connect to PostgreSQL during startup', { error: err });
     if (env.isProduction) {
       process.exit(1);
     }

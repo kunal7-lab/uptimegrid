@@ -86,8 +86,8 @@ export function AnalyticsPage() {
             Recovery Analytics &amp; Downtime Impact
           </h1>
           <p className="mt-1 text-sm text-(--ug-text-muted)">
-            Aggregated directly from MongoDB inventory, emergency request, supplier response, and
-            reservation collections.
+            Aggregated directly from PostgreSQL inventory, emergency request, supplier response, and
+            reservation records.
           </p>
         </div>
 

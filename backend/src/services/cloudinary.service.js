@@ -1,10 +1,7 @@
 import { v2 as cloudinarySdk } from 'cloudinary';
+import { prisma } from '../config/database.js';
 import { env } from '../config/env.js';
 import { ERROR_CODES, ROLES } from '../constants/index.js';
-import { EmergencyRequest } from '../models/EmergencyRequest.model.js';
-import { Inventory } from '../models/Inventory.model.js';
-import { SparePart } from '../models/SparePart.model.js';
-import { SupplierProfile } from '../models/SupplierProfile.model.js';
 import { AppError } from '../utils/AppError.js';
 import { validateImageUpload } from '../utils/imageValidator.js';
 import { logger } from '../utils/logger.js';
@@ -121,51 +118,63 @@ async function resolveOwnedTargetDocument(user, targetType, targetId) {
     if (![ROLES.MAINTENANCE_ENGINEER, ROLES.WAREHOUSE_MANAGER, ROLES.ADMINISTRATOR].includes(user.role)) {
       throw new AppError('Role is not authorized to modify SOS photos', 403, ERROR_CODES.FORBIDDEN);
     }
-    const doc = await EmergencyRequest.findById(targetId);
+    const doc = await prisma.emergencyRequest.findUnique({ where: { id: targetId } });
     if (!doc) throw new AppError('Emergency request not found', 404, ERROR_CODES.NOT_FOUND);
     if (!isAdmin && (!orgId || String(doc.requesterOrgId) !== orgId)) {
       throw new AppError('Only the requesting organization can modify SOS photos', 403, ERROR_CODES.FORBIDDEN);
     }
-    return doc;
+    return { targetType, doc };
   }
 
   if (targetType === 'inventory') {
     if (![ROLES.SUPPLIER, ROLES.WAREHOUSE_MANAGER, ROLES.ADMINISTRATOR].includes(user.role)) {
       throw new AppError('Role is not authorized to modify inventory photos', 403, ERROR_CODES.FORBIDDEN);
     }
-    const doc = await Inventory.findById(targetId);
+    const doc = await prisma.inventory.findUnique({ where: { id: targetId } });
     if (!doc) throw new AppError('Inventory record not found', 404, ERROR_CODES.NOT_FOUND);
     if (!isAdmin && (!orgId || String(doc.organizationId) !== orgId)) {
       throw new AppError('You do not own this inventory record', 403, ERROR_CODES.FORBIDDEN);
     }
-    return doc;
+    return { targetType, doc };
   }
 
   if (targetType === 'part') {
     if (![ROLES.SUPPLIER, ROLES.WAREHOUSE_MANAGER, ROLES.ADMINISTRATOR].includes(user.role)) {
       throw new AppError('Role is not authorized to modify spare part images', 403, ERROR_CODES.FORBIDDEN);
     }
-    const doc = await SparePart.findById(targetId);
+    const doc = await prisma.sparePart.findUnique({ where: { id: targetId } });
     if (!doc) throw new AppError('Spare part not found', 404, ERROR_CODES.NOT_FOUND);
     if (!isAdmin && (!doc.organizationId || !orgId || String(doc.organizationId) !== orgId)) {
       throw new AppError('You do not have permission to modify this spare part', 403, ERROR_CODES.FORBIDDEN);
     }
-    return doc;
+    return { targetType, doc };
   }
 
   if (targetType === 'supplier') {
     if (![ROLES.SUPPLIER, ROLES.ADMINISTRATOR].includes(user.role)) {
       throw new AppError('Role is not authorized to modify supplier profile photos', 403, ERROR_CODES.FORBIDDEN);
     }
-    const doc = await SupplierProfile.findById(targetId);
+    const doc = await prisma.supplierProfile.findUnique({ where: { id: targetId } });
     if (!doc) throw new AppError('Supplier profile not found', 404, ERROR_CODES.NOT_FOUND);
     if (!isAdmin && (!orgId || String(doc.organizationId) !== orgId)) {
       throw new AppError('You do not own this supplier profile', 403, ERROR_CODES.FORBIDDEN);
     }
-    return doc;
+    return { targetType, doc };
   }
 
   throw new AppError('Unsupported target resource type', 400, ERROR_CODES.BAD_REQUEST);
+}
+
+async function persistTargetImages({ targetType, doc }, nextImages) {
+  if (targetType === 'emergency') {
+    await prisma.emergencyRequest.update({ where: { id: doc.id }, data: { images: nextImages } });
+  } else if (targetType === 'inventory') {
+    await prisma.inventory.update({ where: { id: doc.id }, data: { images: nextImages } });
+  } else if (targetType === 'part') {
+    await prisma.sparePart.update({ where: { id: doc.id }, data: { images: nextImages } });
+  } else if (targetType === 'supplier') {
+    await prisma.supplierProfile.update({ where: { id: doc.id }, data: { images: nextImages } });
+  }
 }
 
 function streamBufferToCloudinary(client, buffer, uploadOptions) {
@@ -194,8 +203,9 @@ export async function uploadIndustrialImage(
     assertAssetOwnership(user, replacePublicId);
   }
 
-  const targetDoc = await resolveOwnedTargetDocument(user, targetType, targetId);
-  if (targetDoc && (targetDoc.images?.length || 0) >= 5 && !replacePublicId) {
+  const targetHandle = await resolveOwnedTargetDocument(user, targetType, targetId);
+  const existingImages = Array.isArray(targetHandle?.doc?.images) ? targetHandle.doc.images : [];
+  if (targetHandle && existingImages.length >= 5 && !replacePublicId) {
     throw new AppError('Maximum of 5 images allowed per record', 400, ERROR_CODES.BAD_REQUEST);
   }
 
@@ -250,13 +260,12 @@ export async function uploadIndustrialImage(
     uploadedAt: new Date(),
   };
 
-  if (targetDoc) {
-    const existingList = (targetDoc.images || []).filter(
+  if (targetHandle) {
+    const existingList = existingImages.filter(
       (img) => img.publicId !== replacePublicId && img.publicId !== asset.publicId
     );
     existingList.push(asset);
-    targetDoc.images = existingList.slice(-5);
-    await targetDoc.save();
+    await persistTargetImages(targetHandle, existingList.slice(-5));
   }
 
   if (replacePublicId && replacePublicId !== asset.publicId) {
@@ -296,7 +305,7 @@ export async function removeIndustrialImage(
   }
 
   assertAssetOwnership(user, publicId);
-  const targetDoc = await resolveOwnedTargetDocument(user, targetType, targetId);
+  const targetHandle = await resolveOwnedTargetDocument(user, targetType, targetId);
 
   const client = getConfiguredCloudinaryClient(deps);
   let destroyRes;
@@ -311,9 +320,12 @@ export async function removeIndustrialImage(
     throw new AppError(`Image deletion failed: ${safeMsg}`, 502, ERROR_CODES.SERVICE_UNAVAILABLE);
   }
 
-  if (targetDoc) {
-    targetDoc.images = (targetDoc.images || []).filter((img) => img.publicId !== publicId);
-    await targetDoc.save();
+  if (targetHandle) {
+    const currentImages = Array.isArray(targetHandle.doc.images) ? targetHandle.doc.images : [];
+    await persistTargetImages(
+      targetHandle,
+      currentImages.filter((img) => img.publicId !== publicId)
+    );
   }
 
   await recordAuditLog({
