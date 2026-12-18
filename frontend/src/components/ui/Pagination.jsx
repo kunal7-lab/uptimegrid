@@ -7,9 +7,9 @@ export function Pagination({ pagination, onPageChange }) {
   return (
     <nav
       aria-label="Pagination"
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ug-border)] pt-4"
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-() pt-4"
     >
-      <p className="font-mono text-xs text-[var(--ug-text-muted)]">
+      <p className="font-mono text-xs text-()">
         Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
       </p>
       <div className="flex items-center gap-2">

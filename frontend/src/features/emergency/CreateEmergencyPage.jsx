@@ -147,16 +147,16 @@ export function CreateEmergencyPage() {
         <h1 className="mt-2 font-display text-2xl font-bold">
           Trigger Urgent Spare-Part Procurement
         </h1>
-        <p className="mt-1 text-sm text-[var(--ug-text-muted)]">
+        <p className="mt-1 text-sm text-()">
           Automatically discovers nearby matching suppliers and alerts their operations rooms in
           real time.
         </p>
       </div>
 
-      <Card className="space-y-3 border-[var(--ug-accent)]/40">
+      <Card className="space-y-3 border-()/40">
         <label
           htmlFor="sos-ai-prompt"
-          className="font-mono text-xs uppercase text-[var(--ug-accent)]"
+          className="font-mono text-xs uppercase text-()"
         >
           Optional AI / Deterministic Pre-fill
         </label>
@@ -167,7 +167,7 @@ export function CreateEmergencyPage() {
             value={aiPrompt}
             onChange={(e) => setAiPrompt(e.target.value)}
             placeholder="e.g., CNC Lathe L-300 spindle down, need 2 SKF 6205-2Z bearings within 3 hours at MIDC Hingna"
-            className="flex-1 border border-[var(--ug-border)] bg-[var(--ug-bg)] px-3 py-2 text-sm"
+            className="flex-1 border border-() bg-() px-3 py-2 text-sm"
           />
           <Button type="button" variant="outline" onClick={handleAiPrefill} loading={extracting}>
             <Cpu className="h-4 w-4" />
@@ -287,7 +287,7 @@ export function CreateEmergencyPage() {
           <div>
             <label
               htmlFor="sos-desc"
-              className="block text-xs font-medium uppercase tracking-wider text-[var(--ug-text-muted)]"
+              className="block text-xs font-medium uppercase tracking-wider text-()"
             >
               Operational Context / Access Notes
             </label>
@@ -296,12 +296,12 @@ export function CreateEmergencyPage() {
               rows={3}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="mt-1.5 w-full border border-[var(--ug-border)] bg-[var(--ug-bg)] p-3 text-sm"
+              className="mt-1.5 w-full border border-() bg-() p-3 text-sm"
               placeholder="Gate entry details, mounting notes, or urgency context..."
             />
           </div>
 
-          <div className="flex justify-end gap-3 border-t border-[var(--ug-border)] pt-4">
+          <div className="flex justify-end gap-3 border-t border-() pt-4">
             <Button variant="ghost" onClick={() => navigate('/app/emergency')}>
               Cancel
             </Button>

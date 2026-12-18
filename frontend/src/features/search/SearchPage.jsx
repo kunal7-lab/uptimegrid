@@ -48,12 +48,12 @@ function ResultCard({
   const [showBreakdown, setShowBreakdown] = useState(false);
 
   return (
-    <Card className="flex flex-col justify-between gap-4 border-[var(--ug-border-strong)]">
+    <Card className="flex flex-col justify-between gap-4 border-()">
       <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs font-bold text-[var(--ug-accent)]">
+              <span className="font-mono text-xs font-bold text-()">
                 {item.partNumber}
               </span>
               <Badge
@@ -69,27 +69,27 @@ function ResultCard({
               </Badge>
               {item.isSharedResource && <Badge tone="info">SHARED SURPLUS</Badge>}
             </div>
-            <h3 className="mt-1 font-display text-base font-bold text-[var(--ug-text)]">
+            <h3 className="mt-1 font-display text-base font-bold text-()">
               {item.partName}
             </h3>
-            <p className="text-xs text-[var(--ug-text-muted)]">
+            <p className="text-xs text-()">
               {item.manufacturer} • {item.category} • {item.condition}
             </p>
           </div>
 
           <div className="text-right">
-            <div className="font-mono text-[10px] uppercase text-[var(--ug-text-muted)]">
+            <div className="font-mono text-[10px] uppercase text-()">
               Recovery Score
             </div>
-            <div className="font-mono text-xl font-bold text-[var(--ug-accent)]">
+            <div className="font-mono text-xl font-bold text-()">
               {item.recoveryScore}
             </div>
           </div>
         </div>
 
         {item.requiresTechnicalVerification && (
-          <div className="flex items-start gap-2 border border-[var(--ug-warning)]/40 bg-[var(--ug-warning-soft)] p-2.5 text-xs text-[var(--ug-text)]">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ug-warning)]" />
+          <div className="flex items-start gap-2 border border-()/40 bg-() p-2.5 text-xs text-()">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-()" />
             <span>
               Requires technical verification before procurement — not guaranteed drop-in
               compatibility.
@@ -97,23 +97,23 @@ function ResultCard({
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2 border-y border-[var(--ug-border)] py-2.5 text-xs sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 border-y border-() py-2.5 text-xs sm:grid-cols-4">
           <div>
-            <div className="text-[10px] uppercase text-[var(--ug-text-muted)]">Supplier</div>
+            <div className="text-[10px] uppercase text-()">Supplier</div>
             <div className="truncate font-medium">{item.supplierName}</div>
           </div>
           <div>
-            <div className="text-[10px] uppercase text-[var(--ug-text-muted)]">Available</div>
-            <div className="font-mono font-semibold text-[var(--ug-success)]">
+            <div className="text-[10px] uppercase text-()">Available</div>
+            <div className="font-mono font-semibold text-()">
               {item.availableQuantity} / {item.totalQuantity}
             </div>
           </div>
           <div>
-            <div className="text-[10px] uppercase text-[var(--ug-text-muted)]">Unit Price</div>
+            <div className="text-[10px] uppercase text-()">Unit Price</div>
             <div className="font-mono font-semibold">{formatINR(item.unitPrice)}</div>
           </div>
           <div>
-            <div className="text-[10px] uppercase text-[var(--ug-text-muted)]">
+            <div className="text-[10px] uppercase text-()">
               Dispatch / Dist
             </div>
             <div className="font-mono">
@@ -220,6 +220,7 @@ export function SearchPage({ inWorkspace = false }) {
 
   const runSearch = useCallback(
     async (overrideParams = null) => {
+      await Promise.resolve();
       const activeFilters = overrideParams?.filters || filters;
       const activeText = overrideParams?.text ?? nlText;
 
@@ -295,10 +296,12 @@ export function SearchPage({ inWorkspace = false }) {
     const initialQ = searchParams.get('q');
     const initialCat = searchParams.get('category');
     if (initialQ || initialCat) {
-      runSearch({
-        text: initialQ || '',
-        filters: { ...filters, category: initialCat || filters.category },
-      });
+      Promise.resolve().then(() =>
+        runSearch({
+          text: initialQ || '',
+          filters: { ...filters, category: initialCat || filters.category },
+        })
+      );
     }
     // Run once on URL query mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -459,7 +462,7 @@ export function SearchPage({ inWorkspace = false }) {
           <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
             Intelligent Spare-Part Search &amp; Recovery Ranking
           </h1>
-          <p className="mt-1 text-sm text-[var(--ug-text-muted)]">
+          <p className="mt-1 text-sm text-()">
             Combine AI requirement extraction, exact part-number lookup, Fuse.js typo tolerance,
             and explainable supplier recovery scoring.
           </p>
@@ -482,9 +485,9 @@ export function SearchPage({ inWorkspace = false }) {
         <div className="space-y-2">
           <label
             htmlFor="search-nl-input"
-            className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-[var(--ug-text-muted)]"
+            className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-()"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[var(--ug-accent)]" />
+            <Sparkles className="h-3.5 w-3.5 text-()" />
             Natural-Language Maintenance Requirement
           </label>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -494,7 +497,7 @@ export function SearchPage({ inWorkspace = false }) {
               value={nlText}
               onChange={(e) => setNlText(e.target.value)}
               placeholder="e.g., Need two SKF 6205 bearings within three hours near Nagpur MIDC"
-              className="flex-1 border border-[var(--ug-border)] bg-[var(--ug-bg)] px-3.5 py-2.5 text-sm text-[var(--ug-text)] focus:border-[var(--ug-accent)] focus:outline-none"
+              className="flex-1 border border-() bg-() px-3.5 py-2.5 text-sm text-() focus:border-() focus:outline-none"
             />
             <Button variant="outline" onClick={handleExtractOnly} loading={extracting}>
               <Cpu className="h-4 w-4" aria-hidden="true" />
@@ -509,20 +512,20 @@ export function SearchPage({ inWorkspace = false }) {
 
         {/* Editable Extracted Parameters Banner */}
         {extractionInfo && (
-          <div className="border border-[var(--ug-accent)]/40 bg-[var(--ug-accent-soft)] p-3 text-xs">
+          <div className="border border-()/40 bg-() p-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono font-semibold text-[var(--ug-accent)]">
+              <span className="font-mono font-semibold text-()">
                 Extracted via:{' '}
                 {extractionInfo.extractionSource === 'gemini'
                   ? 'Google Gemini Structured Output'
                   : 'Deterministic Fallback Parser'}
               </span>
-              <span className="text-[var(--ug-text-muted)]">
+              <span className="text-()">
                 You may adjust any extracted field below before re-running search.
               </span>
             </div>
             {extractionInfo.warnings?.length > 0 && (
-              <p className="mt-1 text-[11px] text-[var(--ug-text-muted)]">
+              <p className="mt-1 text-[11px] text-()">
                 {extractionInfo.warnings[0]}
               </p>
             )}
@@ -530,7 +533,7 @@ export function SearchPage({ inWorkspace = false }) {
         )}
 
         {/* Structured Filters */}
-        <div className="grid gap-3 border-t border-[var(--ug-border)] pt-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 border-t border-() pt-4 sm:grid-cols-2 lg:grid-cols-4">
           <Input
             label="Part Number"
             mono
@@ -600,16 +603,16 @@ export function SearchPage({ inWorkspace = false }) {
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ug-border)] pt-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-() pt-3 text-xs">
           <div className="flex flex-wrap items-center gap-4">
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={filters.useCoordinates}
                 onChange={(e) => setFilters({ ...filters, useCoordinates: e.target.checked })}
-                className="accent-[var(--ug-accent)]"
+                className="accent-()"
               />
-              <MapPin className="h-3.5 w-3.5 text-[var(--ug-accent)]" />
+              <MapPin className="h-3.5 w-3.5 text-()" />
               <span>Geo-center ({filters.latitude}, {filters.longitude})</span>
             </label>
 
@@ -618,7 +621,7 @@ export function SearchPage({ inWorkspace = false }) {
                 type="checkbox"
                 checked={filters.verifiedOnly}
                 onChange={(e) => setFilters({ ...filters, verifiedOnly: e.target.checked })}
-                className="accent-[var(--ug-accent)]"
+                className="accent-()"
               />
               <span>Verified Suppliers Only</span>
             </label>
@@ -628,7 +631,7 @@ export function SearchPage({ inWorkspace = false }) {
                 type="checkbox"
                 checked={filters.includeOutOfStock}
                 onChange={(e) => setFilters({ ...filters, includeOutOfStock: e.target.checked })}
-                className="accent-[var(--ug-accent)]"
+                className="accent-()"
               />
               <span>Include Out-of-Stock</span>
             </label>
@@ -644,8 +647,8 @@ export function SearchPage({ inWorkspace = false }) {
 
         {/* Search History Pills */}
         {history.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--ug-border)] pt-3">
-            <span className="font-mono text-[11px] uppercase text-[var(--ug-text-muted)]">
+          <div className="flex flex-wrap items-center gap-2 border-t border-() pt-3">
+            <span className="font-mono text-[11px] uppercase text-()">
               Recent:
             </span>
             {history.map((h) => (
@@ -656,7 +659,7 @@ export function SearchPage({ inWorkspace = false }) {
                   setNlText(h.query);
                   runSearch({ text: h.query, filters });
                 }}
-                className="border border-[var(--ug-border)] bg-[var(--ug-bg)] px-2.5 py-1 text-xs text-[var(--ug-text-muted)] hover:border-[var(--ug-accent)] hover:text-[var(--ug-text)] cursor-pointer"
+                className="border border-() bg-() px-2.5 py-1 text-xs text-() hover:border-() hover:text-() cursor-pointer"
               >
                 {h.query}
               </button>
@@ -664,7 +667,7 @@ export function SearchPage({ inWorkspace = false }) {
             <button
               type="button"
               onClick={() => dispatch(clearSearchHistory())}
-              className="text-[11px] text-[var(--ug-text-muted)] underline hover:text-[var(--ug-emergency)] cursor-pointer"
+              className="text-[11px] text-() underline hover:text-() cursor-pointer"
             >
               Clear history
             </button>
@@ -674,9 +677,9 @@ export function SearchPage({ inWorkspace = false }) {
 
       {/* Toolbar: Sort & View Mode */}
       {result && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-[var(--ug-border)] bg-[var(--ug-surface)] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-() bg-() px-4 py-3">
           <div className="flex items-center gap-3 text-xs">
-            <Filter className="h-4 w-4 text-[var(--ug-accent)]" />
+            <Filter className="h-4 w-4 text-()" />
             <span className="font-mono">
               Exact: <strong>{buckets.exactMatches.length}</strong> • Potential:{' '}
               <strong>{buckets.potentialMatches.length}</strong> • Alternatives:{' '}
@@ -686,12 +689,12 @@ export function SearchPage({ inWorkspace = false }) {
 
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--ug-text-muted)]" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-()" />
               <select
                 aria-label="Sort results"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="border border-[var(--ug-border)] bg-[var(--ug-bg)] px-2.5 py-1.5 text-xs"
+                className="border border-() bg-() px-2.5 py-1.5 text-xs"
               >
                 <option value="recoveryScore">Sort: Recovery Score</option>
                 <option value="unitPrice">Sort: Lowest Unit Price</option>
@@ -700,14 +703,14 @@ export function SearchPage({ inWorkspace = false }) {
               </select>
             </div>
 
-            <div className="inline-flex border border-[var(--ug-border)]">
+            <div className="inline-flex border border-()">
               <button
                 type="button"
                 aria-label="Card view"
                 aria-pressed={viewMode === 'cards'}
                 onClick={() => setViewMode('cards')}
                 className={`p-1.5 cursor-pointer ${
-                  viewMode === 'cards' ? 'bg-[var(--ug-accent)] text-[var(--ug-accent-ink)]' : ''
+                  viewMode === 'cards' ? 'bg-() text-()' : ''
                 }`}
               >
                 <LayoutGrid className="h-4 w-4" />
@@ -718,7 +721,7 @@ export function SearchPage({ inWorkspace = false }) {
                 aria-pressed={viewMode === 'table'}
                 onClick={() => setViewMode('table')}
                 className={`p-1.5 cursor-pointer ${
-                  viewMode === 'table' ? 'bg-[var(--ug-accent)] text-[var(--ug-accent-ink)]' : ''
+                  viewMode === 'table' ? 'bg-() text-()' : ''
                 }`}
               >
                 <List className="h-4 w-4" />
@@ -741,9 +744,9 @@ export function SearchPage({ inWorkspace = false }) {
       )}
 
       {!loading && !error && result && allItems.length > 0 && viewMode === 'table' && (
-        <div className="overflow-x-auto border border-[var(--ug-border)] bg-[var(--ug-surface)]">
-          <table className="w-full min-w-[820px] text-left text-xs">
-            <thead className="border-b border-[var(--ug-border)] bg-[var(--ug-surface-elevated)] font-mono uppercase text-[var(--ug-text-muted)]">
+        <div className="overflow-x-auto border border-() bg-()">
+          <table className="w-full min-w-205 text-left text-xs">
+            <thead className="border-b border-() bg-() font-mono uppercase text-()">
               <tr>
                 <th className="p-3">Part / Brand</th>
                 <th className="p-3">Tier</th>
@@ -756,11 +759,11 @@ export function SearchPage({ inWorkspace = false }) {
                 <th className="p-3">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--ug-border)]">
+            <tbody className="divide-y divide-()">
               {allItems.map((item) => (
-                <tr key={item.inventoryId} className="hover:bg-[var(--ug-surface-elevated)]/40">
+                <tr key={item.inventoryId} className="hover:bg-()/40">
                   <td className="p-3">
-                    <div className="font-mono font-bold text-[var(--ug-accent)]">
+                    <div className="font-mono font-bold text-()">
                       {item.partNumber}
                     </div>
                     <div className="font-medium">{item.partName}</div>
@@ -770,7 +773,7 @@ export function SearchPage({ inWorkspace = false }) {
                   <td className="p-3 font-mono">{item.availableQuantity}</td>
                   <td className="p-3 font-mono">{formatINR(item.unitPrice)}</td>
                   <td className="p-3 font-mono">~{item.estimatedDispatchHours}h</td>
-                  <td className="p-3 font-mono font-bold text-[var(--ug-accent)]">
+                  <td className="p-3 font-mono font-bold text-()">
                     {item.recoveryScore}
                   </td>
                   <td className="p-3">
@@ -798,7 +801,7 @@ export function SearchPage({ inWorkspace = false }) {
             <section className="space-y-3">
               <div className="flex items-center gap-2">
                 <Badge tone="success">EXACT MATCHES ({buckets.exactMatches.length})</Badge>
-                <span className="text-xs text-[var(--ug-text-muted)]">
+                <span className="text-xs text-()">
                   Verified part numbers with sufficient unreserved stock
                 </span>
               </div>
@@ -847,7 +850,7 @@ export function SearchPage({ inWorkspace = false }) {
                 <Badge tone="emergency">
                   ALTERNATIVE PARTS — VERIFY COMPATIBILITY ({buckets.alternativeParts.length})
                 </Badge>
-                <span className="text-xs text-[var(--ug-text-muted)]">
+                <span className="text-xs text-()">
                   {result.summary?.alternativeNotice}
                 </span>
               </div>
@@ -882,7 +885,7 @@ export function SearchPage({ inWorkspace = false }) {
       >
         {reserveTarget && (
           <form onSubmit={handleConfirmReserve} className="space-y-4">
-            <div className="border border-[var(--ug-border)] bg-[var(--ug-bg)] p-3 text-xs space-y-1">
+            <div className="border border-() bg-() p-3 text-xs space-y-1">
               <div>
                 Available unreserved stock:{' '}
                 <strong className="font-mono">{reserveTarget.availableQuantity}</strong>
@@ -892,7 +895,7 @@ export function SearchPage({ inWorkspace = false }) {
               </div>
               <div>
                 Total Hold Value:{' '}
-                <strong className="font-mono text-[var(--ug-accent)]">
+                <strong className="font-mono text-()">
                   {formatINR(reserveTarget.unitPrice * Number(reserveQty || 0))}
                 </strong>
               </div>
@@ -938,7 +941,7 @@ export function SearchPage({ inWorkspace = false }) {
   if (inWorkspace) return content;
 
   return (
-    <div className="min-h-screen bg-[var(--ug-bg)] text-[var(--ug-text)]">
+    <div className="min-h-screen bg-() text-()">
       <PublicNavbar />
       <main className="px-4 py-8 sm:px-6">{content}</main>
     </div>

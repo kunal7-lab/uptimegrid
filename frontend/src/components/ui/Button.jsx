@@ -2,17 +2,17 @@ import { Loader2 } from 'lucide-react';
 
 const VARIANTS = {
   primary:
-    'bg-[var(--ug-accent)] text-[var(--ug-accent-ink)] border border-[var(--ug-accent)] hover:brightness-105',
+    'bg-() text-() border border-() hover:brightness-105',
   secondary:
-    'bg-[var(--ug-surface-elevated)] text-[var(--ug-text)] border border-[var(--ug-border)] hover:border-[var(--ug-accent)]',
+    'bg-() text-() border border-() hover:border-()',
   outline:
-    'bg-transparent text-[var(--ug-text)] border border-[var(--ug-border-strong)] hover:border-[var(--ug-accent)] hover:text-[var(--ug-accent)]',
+    'bg-transparent text-() border border-() hover:border-() hover:text-()',
   ghost:
-    'bg-transparent text-[var(--ug-text-muted)] border border-transparent hover:bg-[var(--ug-surface-elevated)] hover:text-[var(--ug-text)]',
+    'bg-transparent text-() border border-transparent hover:bg-() hover:text-()',
   emergency:
-    'bg-[var(--ug-emergency)] text-white border border-[var(--ug-emergency)] hover:brightness-110',
+    'bg-() text-white border border-() hover:brightness-110',
   success:
-    'bg-[var(--ug-success)] text-white border border-[var(--ug-success)] hover:brightness-110',
+    'bg-() text-white border border-() hover:brightness-110',
 };
 
 const SIZES = {

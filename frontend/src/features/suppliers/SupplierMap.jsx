@@ -13,7 +13,7 @@ function createPinIcon(isVerified) {
   });
 }
 
-export function SupplierMap({ suppliers = [], centerCoords, heightClass = 'h-[420px]' }) {
+export function SupplierMap({ suppliers = [], centerCoords, heightClass = 'h-105' }) {
   const centerLat = centerCoords?.latitude ?? NAGPUR_DEFAULT_COORDS.latitude;
   const centerLng = centerCoords?.longitude ?? NAGPUR_DEFAULT_COORDS.longitude;
 
@@ -26,7 +26,7 @@ export function SupplierMap({ suppliers = [], centerCoords, heightClass = 'h-[42
   );
 
   return (
-    <div className={`relative w-full border border-[var(--ug-border)] bg-[var(--ug-surface)] ${heightClass}`}>
+    <div className={`relative w-full border border-() bg-() ${heightClass}`}>
       <MapContainer
         center={[centerLat, centerLng]}
         zoom={11}
@@ -47,7 +47,7 @@ export function SupplierMap({ suppliers = [], centerCoords, heightClass = 'h-[42
               icon={createPinIcon(verified)}
             >
               <Popup>
-                <div className="min-w-[180px] space-y-1 text-xs text-slate-900">
+                <div className="min-w-45 space-y-1 text-xs text-slate-900">
                   <div className="font-bold">{supplier.displayName}</div>
                   <div className="font-mono text-[11px]">
                     {supplier.address?.industrialZone || supplier.address?.city} •{' '}
@@ -71,7 +71,7 @@ export function SupplierMap({ suppliers = [], centerCoords, heightClass = 'h-[42
           );
         })}
       </MapContainer>
-      <div className="border-t border-[var(--ug-border)] bg-[var(--ug-surface)] px-3 py-1.5 font-mono text-[10px] text-[var(--ug-text-muted)]">
+      <div className="border-t border-() bg-() px-3 py-1.5 font-mono text-[10px] text-()">
         Markers show GeoJSON coordinates. Distances are straight-line Haversine kilometers (not road travel time).
       </div>
     </div>

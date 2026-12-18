@@ -16,11 +16,11 @@ export class ErrorBoundary extends Component {
     if (this.state.hasError) {
       return (
         <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
-          <AlertOctagon className="mb-4 h-12 w-12 text-[var(--ug-emergency)]" aria-hidden="true" />
-          <h2 className="font-display text-xl font-bold text-[var(--ug-text)]">
+          <AlertOctagon className="mb-4 h-12 w-12 text-()" aria-hidden="true" />
+          <h2 className="font-display text-xl font-bold text-()">
             Operational Interface Error
           </h2>
-          <p className="mt-2 max-w-md text-sm text-[var(--ug-text-muted)]">
+          <p className="mt-2 max-w-md text-sm text-()">
             An unexpected rendering issue occurred. Reload the interface to continue safely.
           </p>
           <Button

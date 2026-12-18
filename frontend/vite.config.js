@@ -11,14 +11,16 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router-dom'],
-          redux: ['@reduxjs/toolkit', 'react-redux'],
-          motion: ['framer-motion'],
-          charts: ['recharts'],
-          maps: ['leaflet', 'react-leaflet'],
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom)[\\/]/ },
+            { name: 'vendor-redux', test: /node_modules[\\/](@reduxjs|react-redux|redux)[\\/]/ },
+            { name: 'vendor-motion', test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/ },
+            { name: 'vendor-charts', test: /node_modules[\\/](recharts|d3-|victory-vendor)[\\/]/ },
+            { name: 'vendor-maps', test: /node_modules[\\/](leaflet|react-leaflet)[\\/]/ },
+          ],
         },
       },
     },

@@ -27,27 +27,30 @@ export function PartDetailPage({ inWorkspace = false }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
-    partsApi
-      .getPart(id, controller.signal)
-      .then(async ({ data }) => {
-        const fetchedPart = data?.part;
-        setPart(fetchedPart);
-        if (fetchedPart?.partNumber) {
-          const invRes = await inventoryApi.listInventory(
-            { partNumber: fetchedPart.partNumber, limit: 30 },
-            controller.signal
-          );
-          setListings(invRes.data?.inventory || []);
-        }
-      })
-      .catch((err) => {
-        if (!err.isCanceled) setError(err.message || 'Failed to load spare part details');
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
+    Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      setLoading(true);
+      setError(null);
+      partsApi
+        .getPart(id, controller.signal)
+        .then(async ({ data }) => {
+          const fetchedPart = data?.part;
+          setPart(fetchedPart);
+          if (fetchedPart?.partNumber) {
+            const invRes = await inventoryApi.listInventory(
+              { partNumber: fetchedPart.partNumber, limit: 30 },
+              controller.signal
+            );
+            setListings(invRes.data?.inventory || []);
+          }
+        })
+        .catch((err) => {
+          if (!err.isCanceled) setError(err.message || 'Failed to load spare part details');
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false);
+        });
+    });
     return () => controller.abort();
   }, [id]);
 
@@ -78,7 +81,7 @@ export function PartDetailPage({ inWorkspace = false }) {
     <div className="mx-auto max-w-6xl space-y-6">
       <Link
         to={inWorkspace ? '/app/search' : '/search'}
-        className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--ug-text-muted)] hover:text-[var(--ug-accent)]"
+        className="inline-flex items-center gap-1.5 font-mono text-xs text-() hover:text-()"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         Back to Spare-Part Search
@@ -97,13 +100,13 @@ export function PartDetailPage({ inWorkspace = false }) {
         <>
           <div className="grid gap-6 lg:grid-cols-12">
             <Card className="space-y-4 lg:col-span-5">
-              <div className="flex h-52 items-center justify-center border border-[var(--ug-border)] bg-[var(--ug-bg)] ug-blueprint-grid">
+              <div className="flex h-52 items-center justify-center border border-() bg-() ug-blueprint-grid">
                 <div className="text-center space-y-2">
-                  <Cpu className="mx-auto h-12 w-12 text-[var(--ug-accent)]" />
-                  <div className="font-mono text-sm font-bold text-[var(--ug-accent)]">
+                  <Cpu className="mx-auto h-12 w-12 text-()" />
+                  <div className="font-mono text-sm font-bold text-()">
                     {part.partNumber}
                   </div>
-                  <div className="font-mono text-[11px] uppercase text-[var(--ug-text-muted)]">
+                  <div className="font-mono text-[11px] uppercase text-()">
                     {part.category} • {part.unitOfMeasure}
                   </div>
                 </div>
@@ -113,7 +116,7 @@ export function PartDetailPage({ inWorkspace = false }) {
                 <Badge tone="amber">{part.manufacturer}</Badge>
                 <h1 className="mt-2 font-display text-2xl font-bold">{part.partName}</h1>
                 {part.description && (
-                  <p className="mt-2 text-sm text-[var(--ug-text-muted)]">{part.description}</p>
+                  <p className="mt-2 text-sm text-()">{part.description}</p>
                 )}
               </div>
 
@@ -133,19 +136,19 @@ export function PartDetailPage({ inWorkspace = false }) {
 
             <Card className="space-y-5 lg:col-span-7">
               <CardHeader title="Technical Specifications & Compatibility" />
-              <div className="overflow-x-auto border border-[var(--ug-border)]">
+              <div className="overflow-x-auto border border-()">
                 <table className="w-full text-left text-xs">
-                  <tbody className="divide-y divide-[var(--ug-border)]">
+                  <tbody className="divide-y divide-()">
                     {Object.entries(part.technicalSpecs || {}).length === 0 ? (
                       <tr>
-                        <td className="p-3 text-[var(--ug-text-muted)]">
+                        <td className="p-3 text-()">
                           No detailed technical specification attributes recorded.
                         </td>
                       </tr>
                     ) : (
                       Object.entries(part.technicalSpecs || {}).map(([k, v]) => (
                         <tr key={k}>
-                          <td className="w-1/2 bg-[var(--ug-bg)] p-3 font-mono text-[var(--ug-text-muted)]">
+                          <td className="w-1/2 bg-() p-3 font-mono text-()">
                             {k}
                           </td>
                           <td className="p-3 font-mono font-semibold">{String(v)}</td>
@@ -157,12 +160,12 @@ export function PartDetailPage({ inWorkspace = false }) {
               </div>
 
               <div>
-                <h3 className="font-mono text-xs uppercase text-[var(--ug-text-muted)]">
+                <h3 className="font-mono text-xs uppercase text-()">
                   Compatible Machine Models
                 </h3>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {(part.machineModels || []).length === 0 ? (
-                    <span className="text-xs text-[var(--ug-text-muted)]">None listed</span>
+                    <span className="text-xs text-()">None listed</span>
                   ) : (
                     part.machineModels.map((model) => (
                       <Badge key={model} tone="neutral">
@@ -174,12 +177,12 @@ export function PartDetailPage({ inWorkspace = false }) {
               </div>
 
               <div>
-                <h3 className="font-mono text-xs uppercase text-[var(--ug-text-muted)]">
+                <h3 className="font-mono text-xs uppercase text-()">
                   Referenced Alternatives (Requires Technical Verification)
                 </h3>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {(part.alternativePartNumbers || []).length === 0 ? (
-                    <span className="text-xs text-[var(--ug-text-muted)]">
+                    <span className="text-xs text-()">
                       No alternative part numbers recorded
                     </span>
                   ) : (
@@ -209,7 +212,7 @@ export function PartDetailPage({ inWorkspace = false }) {
                 listings.map((inv) => (
                   <div
                     key={inv._id}
-                    className="flex flex-wrap items-center justify-between gap-4 border border-[var(--ug-border)] bg-[var(--ug-bg)] p-4"
+                    className="flex flex-wrap items-center justify-between gap-4 border border-() bg-() p-4"
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -220,8 +223,8 @@ export function PartDetailPage({ inWorkspace = false }) {
                           {inv.supplierId?.verificationStatus || 'PARTICIPANT'}
                         </Badge>
                       </div>
-                      <div className="flex items-center gap-1.5 text-xs text-[var(--ug-text-muted)]">
-                        <MapPin className="h-3.5 w-3.5 text-[var(--ug-accent)]" />
+                      <div className="flex items-center gap-1.5 text-xs text-()">
+                        <MapPin className="h-3.5 w-3.5 text-()" />
                         <span>
                           {inv.address?.industrialZone || inv.address?.city || 'Location recorded'} •
                           Dispatch ~{inv.estimatedDispatchHours}h
@@ -237,7 +240,7 @@ export function PartDetailPage({ inWorkspace = false }) {
                     <div className="flex items-center gap-4">
                       <div className="text-right">
                         <div className="font-mono text-sm font-bold">{formatINR(inv.unitPrice)}</div>
-                        <div className="font-mono text-xs text-[var(--ug-success)]">
+                        <div className="font-mono text-xs text-()">
                           {inv.availableQuantity} available
                         </div>
                       </div>
@@ -264,7 +267,7 @@ export function PartDetailPage({ inWorkspace = false }) {
   if (inWorkspace) return inner;
 
   return (
-    <div className="min-h-screen bg-[var(--ug-bg)] text-[var(--ug-text)]">
+    <div className="min-h-screen bg-() text-()">
       <PublicNavbar />
       <main className="px-4 py-8 sm:px-6">{inner}</main>
     </div>

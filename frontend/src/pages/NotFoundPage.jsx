@@ -6,13 +6,13 @@ import { Card } from '../components/ui/Card';
 
 export function NotFoundPage() {
   return (
-    <div className="min-h-screen bg-[var(--ug-bg)] text-[var(--ug-text)]">
+    <div className="min-h-screen bg-() text-()">
       <PublicNavbar />
       <main className="mx-auto max-w-lg px-4 py-20 text-center">
         <Card className="p-8">
-          <Compass className="mx-auto mb-4 h-12 w-12 text-[var(--ug-accent)]" aria-hidden="true" />
+          <Compass className="mx-auto mb-4 h-12 w-12 text-()" aria-hidden="true" />
           <h1 className="font-display text-2xl font-bold">Route Not Found (404)</h1>
-          <p className="mt-2 text-sm text-[var(--ug-text-muted)]">
+          <p className="mt-2 text-sm text-()">
             The requested operational screen does not exist.
           </p>
           <div className="mt-6 flex justify-center gap-3">

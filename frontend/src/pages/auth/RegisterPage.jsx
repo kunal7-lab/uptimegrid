@@ -108,13 +108,13 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--ug-bg)] text-[var(--ug-text)]">
+    <div className="min-h-screen bg-() text-()">
       <PublicNavbar />
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         <Card className="p-6 sm:p-8">
           <Badge tone="amber">NEW OPERATOR &amp; ORGANIZATION REGISTRATION</Badge>
           <h1 className="mt-3 font-display text-2xl font-bold">Join the UPTIMEGRID Network</h1>
-          <p className="mt-1 text-sm text-[var(--ug-text-muted)]">
+          <p className="mt-1 text-sm text-()">
             Select your operational role. Administrator privileges cannot be self-assigned during
             public registration.
           </p>
@@ -122,7 +122,7 @@ export function RegisterPage() {
           {error && (
             <div
               role="alert"
-              className="mt-4 flex items-center gap-2 border border-[var(--ug-emergency)]/50 bg-[var(--ug-emergency-soft)] p-3 text-xs text-[var(--ug-emergency)]"
+              className="mt-4 flex items-center gap-2 border border-()/50 bg-() p-3 text-xs text-()"
             >
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
@@ -187,19 +187,19 @@ export function RegisterPage() {
               />
             </div>
 
-            <div className="border-t border-[var(--ug-border)] pt-5">
+            <div className="border-t border-() pt-5">
               <label className="inline-flex items-center gap-2.5 text-sm font-semibold cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeOrg}
                   onChange={(e) => setIncludeOrg(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--ug-accent)]"
+                  className="h-4 w-4 accent-()"
                 />
                 <span>Register my organization now (recommended)</span>
               </label>
 
               {includeOrg && (
-                <div className="mt-4 grid gap-4 border border-[var(--ug-border)] bg-[var(--ug-bg)] p-4 sm:grid-cols-2">
+                <div className="mt-4 grid gap-4 border border-() bg-() p-4 sm:grid-cols-2">
                   <Input
                     label="Organization Name"
                     value={orgForm.name}
@@ -274,9 +274,9 @@ export function RegisterPage() {
             </Button>
           </form>
 
-          <p className="mt-5 text-center text-sm text-[var(--ug-text-muted)]">
+          <p className="mt-5 text-center text-sm text-()">
             Already registered?{' '}
-            <Link to="/login" className="font-semibold text-[var(--ug-accent)] hover:underline">
+            <Link to="/login" className="font-semibold text-() hover:underline">
               Sign in here
             </Link>
           </p>

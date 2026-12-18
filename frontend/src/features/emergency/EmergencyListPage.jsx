@@ -37,6 +37,8 @@ export function EmergencyListPage() {
 
   const loadRequests = useCallback(
     async (signal) => {
+      await Promise.resolve();
+      if (signal?.aborted) return;
       setLoading(true);
       setError(null);
       try {
@@ -61,7 +63,7 @@ export function EmergencyListPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    loadRequests(controller.signal);
+    Promise.resolve().then(() => loadRequests(controller.signal));
     return () => controller.abort();
   }, [loadRequests, lastEventAt]);
 
@@ -73,7 +75,7 @@ export function EmergencyListPage() {
           <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
             Emergency Procurement &amp; Dispatch Board
           </h1>
-          <p className="mt-1 text-sm text-[var(--ug-text-muted)]">
+          <p className="mt-1 text-sm text-()">
             Track breakdown requests from initial SOS broadcast through supplier quotation, atomic
             reservation, and delivery confirmation.
           </p>
@@ -149,7 +151,7 @@ export function EmergencyListPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-[var(--ug-accent)]">
+                        <span className="font-mono text-xs font-bold text-()">
                           {reqItem.requestCode}
                         </span>
                         <Badge tone={reqItem.urgency === 'CRITICAL' ? 'emergency' : 'warning'}>
@@ -161,9 +163,9 @@ export function EmergencyListPage() {
                     <Badge tone={statusTone(reqItem.status)}>{reqItem.status}</Badge>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 border-y border-[var(--ug-border)] py-2.5 text-xs">
+                  <div className="grid grid-cols-2 gap-2 border-y border-() py-2.5 text-xs">
                     <div>
-                      <div className="text-[10px] uppercase text-[var(--ug-text-muted)]">
+                      <div className="text-[10px] uppercase text-()">
                         Part / Qty
                       </div>
                       <div className="font-mono font-semibold">
@@ -171,10 +173,10 @@ export function EmergencyListPage() {
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase text-[var(--ug-text-muted)]">
+                      <div className="text-[10px] uppercase text-()">
                         Downtime Rate
                       </div>
-                      <div className="font-mono font-semibold text-[var(--ug-emergency)]">
+                      <div className="font-mono font-semibold text-()">
                         {reqItem.downtimeCostPerHour
                           ? `${formatINR(reqItem.downtimeCostPerHour)}/hr`
                           : 'Not specified'}
@@ -182,9 +184,9 @@ export function EmergencyListPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ug-text-muted)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-()">
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-[var(--ug-accent)]" />
+                      <Clock className="h-3.5 w-3.5 text-()" />
                       Deadline: {formatDateTime(reqItem.deliveryDeadline)}
                     </span>
                     <span className="font-mono text-[11px]">

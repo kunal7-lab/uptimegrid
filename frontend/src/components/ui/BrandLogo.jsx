@@ -2,7 +2,7 @@ export function BrandLogo({ compact = false, className = '' }) {
   return (
     <span className={`inline-flex items-center gap-2.5 select-none ${className}`}>
       <span
-        className="relative inline-flex h-9 w-9 items-center justify-center border border-[var(--ug-accent)] bg-[var(--ug-surface-elevated)]"
+        className="relative inline-flex h-9 w-9 items-center justify-center border border-() bg-()"
         aria-hidden="true"
       >
         <svg viewBox="0 0 36 36" className="h-6 w-6">
@@ -32,10 +32,10 @@ export function BrandLogo({ compact = false, className = '' }) {
       </span>
       {!compact && (
         <span className="flex flex-col leading-none">
-          <span className="font-display text-base font-bold tracking-wider text-[var(--ug-text)]">
-            UPTIME<span className="text-[var(--ug-accent)]">GRID</span>
+          <span className="font-display text-base font-bold tracking-wider text-()">
+            UPTIME<span className="text-()">GRID</span>
           </span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--ug-text-muted)]">
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-()">
             RECOVERY NETWORK
           </span>
         </span>

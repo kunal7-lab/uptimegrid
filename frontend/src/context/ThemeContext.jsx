@@ -1,14 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ThemeContext } from './themeStore';
 
 const STORAGE_KEY = 'ug_theme_mode';
 const VALID_MODES = new Set(['dark', 'light', 'system']);
-
-const ThemeContext = createContext({
-  mode: 'dark',
-  resolvedTheme: 'dark',
-  setThemeMode: () => {},
-  toggleTheme: () => {},
-});
 
 function getSystemTheme() {
   if (typeof window === 'undefined' || !window.matchMedia) return 'dark';
@@ -69,8 +63,4 @@ export function ThemeProvider({ children }) {
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}
-
-export function useTheme() {
-  return useContext(ThemeContext);
 }

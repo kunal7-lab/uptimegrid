@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { AlertTriangle, Menu, X } from 'lucide-react';
@@ -15,14 +15,14 @@ const NAV_LINKS = [
 ];
 
 export function PublicNavbar() {
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [openForRoute, setOpenForRoute] = useState(null);
   const { isAuthenticated, user } = useSelector((state) => state.auth);
   const location = useLocation();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [location.pathname, location.hash]);
+  const routeKey = `${location.pathname}${location.hash}`;
+  const mobileOpen = openForRoute === routeKey;
+  const setMobileOpen = (next) => setOpenForRoute(next ? routeKey : null);
 
   const handleNavClick = (to) => {
     if (to.startsWith('/#')) {
@@ -37,7 +37,7 @@ export function PublicNavbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--ug-border)] bg-[var(--ug-bg)]/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-() bg-()/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link to="/" aria-label="UPTIMEGRID Home">
           <BrandLogo />
@@ -51,7 +51,7 @@ export function PublicNavbar() {
                 key={item.to}
                 type="button"
                 onClick={() => handleNavClick(item.to)}
-                className="text-sm font-medium text-[var(--ug-text-muted)] transition-colors hover:text-[var(--ug-accent)] cursor-pointer"
+                className="text-sm font-medium text-() transition-colors hover:text-() cursor-pointer"
               >
                 {item.label}
               </button>
@@ -59,10 +59,10 @@ export function PublicNavbar() {
               <Link
                 key={item.to}
                 to={item.to}
-                className={`text-sm font-medium transition-colors hover:text-[var(--ug-accent)] ${
+                className={`text-sm font-medium transition-colors hover:text-() ${
                   location.pathname === item.to
-                    ? 'text-[var(--ug-accent)]'
-                    : 'text-[var(--ug-text-muted)]'
+                    ? 'text-()'
+                    : 'text-()'
                 }`}
               >
                 {item.label}
@@ -110,7 +110,7 @@ export function PublicNavbar() {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="inline-flex h-9 w-9 items-center justify-center border border-[var(--ug-border)] bg-[var(--ug-surface)] text-[var(--ug-text)]"
+            className="inline-flex h-9 w-9 items-center justify-center border border-() bg-() text-()"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -119,7 +119,7 @@ export function PublicNavbar() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="border-t border-[var(--ug-border)] bg-[var(--ug-surface)] px-4 py-4 md:hidden">
+        <div className="border-t border-() bg-() px-4 py-4 md:hidden">
           <nav className="flex flex-col gap-3" aria-label="Mobile navigation">
             {NAV_LINKS.map((item) =>
               item.to.startsWith('/#') ? (
@@ -127,7 +127,7 @@ export function PublicNavbar() {
                   key={item.to}
                   type="button"
                   onClick={() => handleNavClick(item.to)}
-                  className="py-1.5 text-left text-sm font-medium text-[var(--ug-text)] hover:text-[var(--ug-accent)]"
+                  className="py-1.5 text-left text-sm font-medium text-() hover:text-()"
                 >
                   {item.label}
                 </button>
@@ -135,13 +135,13 @@ export function PublicNavbar() {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className="py-1.5 text-sm font-medium text-[var(--ug-text)] hover:text-[var(--ug-accent)]"
+                  className="py-1.5 text-sm font-medium text-() hover:text-()"
                 >
                   {item.label}
                 </Link>
               )
             )}
-            <div className="mt-2 flex flex-col gap-2 border-t border-[var(--ug-border)] pt-3">
+            <div className="mt-2 flex flex-col gap-2 border-t border-() pt-3">
               {isAuthenticated ? (
                 <Link to="/app">
                   <Button className="w-full" variant="outline">

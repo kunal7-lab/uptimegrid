@@ -137,12 +137,12 @@ export function OnboardingPage() {
       <Card>
         <Badge tone="amber">ORGANIZATION ONBOARDING</Badge>
         <h1 className="mt-3 font-display text-2xl font-bold">Configure Your Facility / Depot</h1>
-        <p className="mt-1 text-sm text-[var(--ug-text-muted)]">
+        <p className="mt-1 text-sm text-()">
           Link your user account to an industrial plant, supplier depot, or warehouse location.
         </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="font-mono text-xs text-[var(--ug-text-muted)]">Quick Zone Presets:</span>
+          <span className="font-mono text-xs text-()">Quick Zone Presets:</span>
           {ZONE_PRESETS.map((preset) => (
             <button
               key={preset.label}
@@ -156,9 +156,9 @@ export function OnboardingPage() {
                   latitude: preset.latitude,
                 }))
               }
-              className="inline-flex items-center gap-1 border border-[var(--ug-border)] bg-[var(--ug-bg)] px-2.5 py-1 font-mono text-[11px] hover:border-[var(--ug-accent)] cursor-pointer"
+              className="inline-flex items-center gap-1 border border-() bg-() px-2.5 py-1 font-mono text-[11px] hover:border-() cursor-pointer"
             >
-              <MapPin className="h-3 w-3 text-[var(--ug-accent)]" />
+              <MapPin className="h-3 w-3 text-()" />
               {preset.label}
             </button>
           ))}
@@ -242,13 +242,13 @@ export function OnboardingPage() {
           </div>
 
           {[ROLES.SUPPLIER, ROLES.WAREHOUSE_MANAGER].includes(user?.role) && (
-            <div className="border border-[var(--ug-border)] bg-[var(--ug-bg)] p-4 space-y-3">
+            <div className="border border-() bg-() p-4 space-y-3">
               <label className="inline-flex items-center gap-2 text-sm font-semibold cursor-pointer">
                 <input
                   type="checkbox"
                   checked={createSupplierToo}
                   onChange={(e) => setCreateSupplierToo(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--ug-accent)]"
+                  className="h-4 w-4 accent-()"
                 />
                 <span>Also publish Supplier Discovery Profile (starts as UNVERIFIED)</span>
               </label>

@@ -1,14 +1,14 @@
 const TONES = {
   neutral:
-    'border-[var(--ug-border)] bg-[var(--ug-surface-elevated)] text-[var(--ug-text-muted)]',
+    'border-() bg-() text-()',
   amber:
-    'border-[var(--ug-accent)]/40 bg-[var(--ug-accent-soft)] text-[var(--ug-accent)]',
+    'border-()/40 bg-() text-()',
   success:
-    'border-[var(--ug-success)]/40 bg-[var(--ug-success-soft)] text-[var(--ug-success)]',
+    'border-()/40 bg-() text-()',
   warning:
-    'border-[var(--ug-warning)]/40 bg-[var(--ug-warning-soft)] text-[var(--ug-warning)]',
+    'border-()/40 bg-() text-()',
   emergency:
-    'border-[var(--ug-emergency)]/40 bg-[var(--ug-emergency-soft)] text-[var(--ug-emergency)]',
+    'border-()/40 bg-() text-()',
   info:
     'border-sky-500/40 bg-sky-500/10 text-sky-400',
 };

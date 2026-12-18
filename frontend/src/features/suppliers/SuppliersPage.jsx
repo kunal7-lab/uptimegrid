@@ -40,6 +40,8 @@ export function SuppliersPage({ inWorkspace = false }) {
 
   const loadSuppliers = useCallback(
     async (signal) => {
+      await Promise.resolve();
+      if (signal?.aborted) return;
       setLoading(true);
       setError(null);
       try {
@@ -69,7 +71,7 @@ export function SuppliersPage({ inWorkspace = false }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    loadSuppliers(controller.signal);
+    Promise.resolve().then(() => loadSuppliers(controller.signal));
     return () => controller.abort();
   }, [loadSuppliers]);
 
@@ -81,19 +83,19 @@ export function SuppliersPage({ inWorkspace = false }) {
           <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
             Industrial Supplier Directory &amp; Geographic Map
           </h1>
-          <p className="mt-1 text-sm text-[var(--ug-text-muted)]">
+          <p className="mt-1 text-sm text-()">
             Filter participating depots by manufacturer, category, verification status, and
             Haversine proximity.
           </p>
         </div>
 
-        <div className="inline-flex border border-[var(--ug-border)] bg-[var(--ug-surface)]">
+        <div className="inline-flex border border-() bg-()">
           <button
             type="button"
             onClick={() => setShowMap(true)}
             aria-pressed={showMap}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium cursor-pointer ${
-              showMap ? 'bg-[var(--ug-accent)] text-[var(--ug-accent-ink)]' : ''
+              showMap ? 'bg-() text-()' : ''
             }`}
           >
             <MapIcon className="h-3.5 w-3.5" />
@@ -104,7 +106,7 @@ export function SuppliersPage({ inWorkspace = false }) {
             onClick={() => setShowMap(false)}
             aria-pressed={!showMap}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium cursor-pointer ${
-              !showMap ? 'bg-[var(--ug-accent)] text-[var(--ug-accent-ink)]' : ''
+              !showMap ? 'bg-() text-()' : ''
             }`}
           >
             <List className="h-3.5 w-3.5" />
@@ -161,12 +163,12 @@ export function SuppliersPage({ inWorkspace = false }) {
           onChange={(e) => setFilters({ ...filters, radiusKm: e.target.value, page: 1 })}
         />
         <div className="flex items-end">
-          <label className="inline-flex h-10 items-center gap-2 border border-[var(--ug-border)] bg-[var(--ug-bg)] px-3 text-xs cursor-pointer w-full">
+          <label className="inline-flex h-10 items-center gap-2 border border-() bg-() px-3 text-xs cursor-pointer w-full">
             <input
               type="checkbox"
               checked={filters.useGeo}
               onChange={(e) => setFilters({ ...filters, useGeo: e.target.checked, page: 1 })}
-              className="accent-[var(--ug-accent)]"
+              className="accent-()"
             />
             <span>Geo Filter (Nagpur)</span>
           </label>
@@ -175,7 +177,7 @@ export function SuppliersPage({ inWorkspace = false }) {
 
       {showMap && (
         <ErrorBoundary>
-          <Suspense fallback={<Skeleton className="h-[380px] w-full" />}>
+          <Suspense fallback={<Skeleton className="h-95 w-full" />}>
             <SupplierMap
               suppliers={suppliers}
               centerCoords={{ longitude: Number(filters.lng), latitude: Number(filters.lat) }}
@@ -202,8 +204,8 @@ export function SuppliersPage({ inWorkspace = false }) {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h2 className="font-display text-base font-bold">{sup.displayName}</h2>
-                      <div className="mt-1 flex items-center gap-1.5 text-xs text-[var(--ug-text-muted)]">
-                        <MapPin className="h-3.5 w-3.5 text-[var(--ug-accent)]" />
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-()">
+                        <MapPin className="h-3.5 w-3.5 text-()" />
                         <span>
                           {sup.address?.industrialZone || sup.address?.city}, {sup.address?.state}
                         </span>
@@ -215,7 +217,7 @@ export function SuppliersPage({ inWorkspace = false }) {
                   </div>
 
                   {sup.description && (
-                    <p className="text-xs text-[var(--ug-text-muted)] line-clamp-2">
+                    <p className="text-xs text-() line-clamp-2">
                       {sup.description}
                     </p>
                   )}
@@ -228,13 +230,13 @@ export function SuppliersPage({ inWorkspace = false }) {
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 border-t border-[var(--ug-border)] pt-2.5 font-mono text-[11px]">
+                  <div className="grid grid-cols-2 gap-2 border-t border-() pt-2.5 font-mono text-[11px]">
                     <div className="flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5 text-[var(--ug-accent)]" />
+                      <Clock className="h-3.5 w-3.5 text-()" />
                       <span>~{sup.averageDispatchHours}h dispatch</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <ShieldCheck className="h-3.5 w-3.5 text-[var(--ug-success)]" />
+                      <ShieldCheck className="h-3.5 w-3.5 text-()" />
                       <span>
                         {sup.straightLineDistanceKm !== undefined &&
                         sup.straightLineDistanceKm !== null
@@ -245,8 +247,8 @@ export function SuppliersPage({ inWorkspace = false }) {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-[var(--ug-border)] pt-3">
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ug-text-muted)]">
+                <div className="flex items-center justify-between border-t border-() pt-3">
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-()">
                     <Phone className="h-3 w-3" />
                     {sup.contactPhone}
                   </span>
@@ -271,7 +273,7 @@ export function SuppliersPage({ inWorkspace = false }) {
   if (inWorkspace) return inner;
 
   return (
-    <div className="min-h-screen bg-[var(--ug-bg)] text-[var(--ug-text)]">
+    <div className="min-h-screen bg-() text-()">
       <PublicNavbar />
       <main className="px-4 py-8 sm:px-6">{inner}</main>
     </div>

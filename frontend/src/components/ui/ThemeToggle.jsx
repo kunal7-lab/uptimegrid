@@ -1,5 +1,5 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../hooks/useTheme';
 
 export function ThemeToggle({ showModeOptions = false, className = '' }) {
   const { mode, resolvedTheme, setThemeMode, toggleTheme } = useTheme();
@@ -14,7 +14,7 @@ export function ThemeToggle({ showModeOptions = false, className = '' }) {
       <div
         role="group"
         aria-label="Theme mode"
-        className={`inline-flex items-center border border-[var(--ug-border)] bg-[var(--ug-surface)] p-0.5 ${className}`}
+        className={`inline-flex items-center border border-() bg-() p-0.5 ${className}`}
       >
         {options.map(({ id, label, Icon }) => {
           const active = mode === id;
@@ -26,8 +26,8 @@ export function ThemeToggle({ showModeOptions = false, className = '' }) {
               aria-pressed={active}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 active
-                  ? 'bg-[var(--ug-accent)] text-[var(--ug-accent-ink)]'
-                  : 'text-[var(--ug-text-muted)] hover:text-[var(--ug-text)]'
+                  ? 'bg-() text-()'
+                  : 'text-() hover:text-()'
               }`}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -45,7 +45,7 @@ export function ThemeToggle({ showModeOptions = false, className = '' }) {
       onClick={toggleTheme}
       aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} mode`}
       title={`Theme: ${mode} (${resolvedTheme})`}
-      className={`inline-flex h-9 w-9 items-center justify-center border border-[var(--ug-border)] bg-[var(--ug-surface)] text-[var(--ug-text)] transition-colors hover:border-[var(--ug-accent)] hover:text-[var(--ug-accent)] ${className}`}
+      className={`inline-flex h-9 w-9 items-center justify-center border border-() bg-() text-() transition-colors hover:border-() hover:text-() ${className}`}
     >
       {resolvedTheme === 'dark' ? (
         <Sun className="h-4 w-4" aria-hidden="true" />

@@ -23,7 +23,7 @@ export function Input({
       {label && (
         <label
           htmlFor={inputId}
-          className="text-xs font-medium uppercase tracking-wider text-[var(--ug-text-muted)]"
+          className="text-xs font-medium uppercase tracking-wider text-()"
         >
           {label}
         </label>
@@ -34,8 +34,8 @@ export function Input({
           type={resolvedType}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${inputId}-err` : hint ? `${inputId}-hint` : undefined}
-          className={`w-full border bg-[var(--ug-bg)] px-3 py-2.5 text-sm text-[var(--ug-text)] placeholder:text-[var(--ug-text-muted)]/60 transition-colors focus:border-[var(--ug-accent)] focus:outline-none disabled:opacity-50 ${
-            error ? 'border-[var(--ug-emergency)]' : 'border-[var(--ug-border)]'
+          className={`w-full border bg-() px-3 py-2.5 text-sm text-() placeholder:text-()/60 transition-colors focus:border-() focus:outline-none disabled:opacity-50 ${
+            error ? 'border-()' : 'border-()'
           } ${mono ? 'font-mono' : ''} ${isPassword ? 'pr-10' : ''} ${inputClassName}`}
           {...props}
         />
@@ -44,7 +44,7 @@ export function Input({
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ug-text-muted)] hover:text-[var(--ug-text)]"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-() hover:text-()"
           >
             {showPassword ? (
               <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -55,12 +55,12 @@ export function Input({
         )}
       </div>
       {error && (
-        <p id={`${inputId}-err`} className="text-xs text-[var(--ug-emergency)]" role="alert">
+        <p id={`${inputId}-err`} className="text-xs text-()" role="alert">
           {error}
         </p>
       )}
       {!error && hint && (
-        <p id={`${inputId}-hint`} className="text-xs text-[var(--ug-text-muted)]">
+        <p id={`${inputId}-hint`} className="text-xs text-()">
           {hint}
         </p>
       )}
@@ -85,7 +85,7 @@ export function Select({
       {label && (
         <label
           htmlFor={selectId}
-          className="text-xs font-medium uppercase tracking-wider text-[var(--ug-text-muted)]"
+          className="text-xs font-medium uppercase tracking-wider text-()"
         >
           {label}
         </label>
@@ -93,8 +93,8 @@ export function Select({
       <select
         id={selectId}
         aria-invalid={Boolean(error)}
-        className={`w-full border bg-[var(--ug-bg)] px-3 py-2.5 text-sm text-[var(--ug-text)] transition-colors focus:border-[var(--ug-accent)] focus:outline-none disabled:opacity-50 ${
-          error ? 'border-[var(--ug-emergency)]' : 'border-[var(--ug-border)]'
+        className={`w-full border bg-() px-3 py-2.5 text-sm text-() transition-colors focus:border-() focus:outline-none disabled:opacity-50 ${
+          error ? 'border-()' : 'border-()'
         }`}
         {...props}
       >
@@ -106,7 +106,7 @@ export function Select({
           ))}
       </select>
       {error && (
-        <p className="text-xs text-[var(--ug-emergency)]" role="alert">
+        <p className="text-xs text-()" role="alert">
           {error}
         </p>
       )}
