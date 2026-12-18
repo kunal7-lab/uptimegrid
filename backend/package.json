@@ -1,18 +1,32 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "UPTIMEGRID Industrial Emergency Response & Resource Sharing Network Backend",
+  "main": "src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "seed": "node scripts/seed.js",
+    "postinstall": "prisma generate",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "uptimegrid",
+    "industrial",
+    "spare-parts",
+    "emergency-procurement"
+  ],
+  "author": "Team Apex Squad",
   "license": "ISC",
   "type": "module",
   "dependencies": {
     "@google/genai": "^3.11.1",
+    "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.12.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -21,9 +35,9 @@
     "fuse.js": "^7.5.0",
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.13.6",
     "multer": "^2.5.0",
     "papaparse": "^5.7.2",
+    "prisma": "^6.19.3",
     "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },

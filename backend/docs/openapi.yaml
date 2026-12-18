@@ -1,0 +1,749 @@
+openapi: 3.0.3
+info:
+  title: UPTIMEGRID Industrial Emergency Response & Resource Sharing API
+  version: 1.0.0
+  description: >
+    REST API for UPTIMEGRID — Industrial Emergency Response & Resource Sharing Network.
+    Supports authentication with refresh token rotation, organization & supplier discovery,
+    spare parts & inventory management, CSV import, AI requirement extraction with deterministic
+    fallback, hybrid spare part search, explainable recovery priority ranking, emergency SOS
+    procurement, atomic stock reservations, inter-factory resource sharing, notifications,
+    and database-driven analytics.
+servers:
+  - url: http://localhost:5000/api
+    description: Local development API
+  - url: http://localhost:5000/api/v1
+    description: Versioned API alias
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdParam:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-fA-F0-9]{24}$'
+    PageQuery:
+      in: query
+      name: page
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    LimitQuery:
+      in: query
+      name: limit
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    IdempotencyKeyHeader:
+      in: header
+      name: Idempotency-Key
+      required: false
+      schema:
+        type: string
+
+  schemas:
+    PaginationMeta:
+      type: object
+      properties:
+        page: { type: integer, example: 1 }
+        limit: { type: integer, example: 20 }
+        total: { type: integer, example: 42 }
+        totalPages: { type: integer, example: 3 }
+        hasNextPage: { type: boolean, example: true }
+        hasPrevPage: { type: boolean, example: false }
+
+    SuccessEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        message: { type: string, example: Operation completed }
+        data: { type: object, nullable: true }
+        meta: { type: object }
+
+    ErrorEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - UNAUTHORIZED
+                - FORBIDDEN
+                - NOT_FOUND
+                - CONFLICT
+                - INVALID_STATE_TRANSITION
+                - INSUFFICIENT_STOCK
+                - RATE_LIMITED
+                - SERVICE_UNAVAILABLE
+                - BAD_REQUEST
+                - INTERNAL_ERROR
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+
+    Coordinates:
+      type: object
+      required: [longitude, latitude]
+      properties:
+        longitude: { type: number, minimum: -180, maximum: 180, example: 78.9942 }
+        latitude: { type: number, minimum: -90, maximum: 90, example: 21.1165 }
+
+    Address:
+      type: object
+      required: [line1, city, state]
+      properties:
+        line1: { type: string, example: Plot E-42, MIDC Hingna }
+        city: { type: string, example: Nagpur }
+        state: { type: string, example: Maharashtra }
+        postalCode: { type: string, example: '440016' }
+        country: { type: string, default: India }
+        industrialZone: { type: string, example: MIDC Hingna }
+
+  responses:
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    UnauthorizedError:
+      description: Authentication required or invalid token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    ForbiddenError:
+      description: Insufficient permissions or organization ownership mismatch
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    NotFoundError:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    ConflictError:
+      description: Conflict, duplicate, insufficient stock, or invalid state transition
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Liveness check
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+
+  /ready:
+    get:
+      tags: [System]
+      summary: Readiness check (verifies MongoDB connection)
+      responses:
+        '200':
+          description: Service ready
+        '503':
+          description: Database disconnected
+
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register a user (public registration blocks ADMINISTRATOR role)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, example: Aarav Deshmukh }
+                email: { type: string, format: email, example: engineer@demo.uptimegrid.local }
+                password: { type: string, minLength: 8, example: DemoPassword@2027 }
+                role:
+                  type: string
+                  enum: [MAINTENANCE_ENGINEER, SUPPLIER, WAREHOUSE_MANAGER]
+                  default: MAINTENANCE_ENGINEER
+                phone: { type: string }
+                jobTitle: { type: string }
+                organization:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    type: { type: string, enum: [FACTORY, SUPPLIER, WAREHOUSE, HYBRID] }
+                    contactPhone: { type: string }
+                    address: { $ref: '#/components/schemas/Address' }
+                    coordinates: { $ref: '#/components/schemas/Coordinates' }
+      responses:
+        '201':
+          description: User registered and tokens issued
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
+
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Login with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Login successful
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+
+  /auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Rotate refresh token and issue new access token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200':
+          description: Session rotated
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Revoke active refresh session and clear cookie
+      responses:
+        '200':
+          description: Logged out
+
+  /auth/me:
+    get:
+      tags: [Authentication]
+      security: [{ bearerAuth: [] }]
+      summary: Get current user profile
+      responses:
+        '200': { description: Current user returned }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+
+  /auth/profile:
+    patch:
+      tags: [Authentication]
+      security: [{ bearerAuth: [] }]
+      summary: Update current user profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                phone: { type: string }
+                jobTitle: { type: string }
+      responses:
+        '200': { description: Profile updated }
+
+  /auth/change-password:
+    post:
+      tags: [Authentication]
+      security: [{ bearerAuth: [] }]
+      summary: Change password and revoke all active refresh sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 8 }
+      responses:
+        '200': { description: Password changed }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+
+  /organizations:
+    post:
+      tags: [Organizations]
+      security: [{ bearerAuth: [] }]
+      summary: Create organization and link current user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, type, contactEmail, contactPhone, address, coordinates]
+              properties:
+                name: { type: string }
+                type: { type: string, enum: [FACTORY, SUPPLIER, WAREHOUSE, HYBRID] }
+                industrySector: { type: string }
+                contactEmail: { type: string, format: email }
+                contactPhone: { type: string }
+                address: { $ref: '#/components/schemas/Address' }
+                coordinates: { $ref: '#/components/schemas/Coordinates' }
+      responses:
+        '201': { description: Organization created }
+        '409': { $ref: '#/components/responses/ConflictError' }
+
+  /organizations/me:
+    get:
+      tags: [Organizations]
+      security: [{ bearerAuth: [] }]
+      summary: Get current user organization
+      responses:
+        '200': { description: Organization retrieved }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    patch:
+      tags: [Organizations]
+      security: [{ bearerAuth: [] }]
+      summary: Update current user organization
+      responses:
+        '200': { description: Organization updated }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+
+  /suppliers:
+    get:
+      tags: [Suppliers]
+      summary: Discover suppliers with manufacturer, category, verification, and geo filters
+      parameters:
+        - { $ref: '#/components/parameters/PageQuery' }
+        - { $ref: '#/components/parameters/LimitQuery' }
+        - { in: query, name: q, schema: { type: string } }
+        - { in: query, name: manufacturer, schema: { type: string } }
+        - { in: query, name: category, schema: { type: string } }
+        - { in: query, name: verificationStatus, schema: { type: string, enum: [UNVERIFIED, PENDING, VERIFIED, SUSPENDED] } }
+        - { in: query, name: city, schema: { type: string } }
+        - { in: query, name: industrialZone, schema: { type: string } }
+        - { in: query, name: lng, schema: { type: number } }
+        - { in: query, name: lat, schema: { type: number } }
+        - { in: query, name: radiusKm, schema: { type: number, default: 100 } }
+      responses:
+        '200': { description: Paginated suppliers list }
+    post:
+      tags: [Suppliers]
+      security: [{ bearerAuth: [] }]
+      summary: Create supplier profile for user organization (non-admins cannot set VERIFIED)
+      responses:
+        '201': { description: Supplier profile created }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+
+  /suppliers/{id}:
+    get:
+      tags: [Suppliers]
+      summary: Get supplier profile details
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Supplier retrieved }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    patch:
+      tags: [Suppliers]
+      security: [{ bearerAuth: [] }]
+      summary: Update supplier profile (org-owner or admin)
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Supplier updated }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+
+  /parts:
+    get:
+      tags: [Spare Parts]
+      summary: Search canonical spare parts catalog
+      parameters:
+        - { $ref: '#/components/parameters/PageQuery' }
+        - { $ref: '#/components/parameters/LimitQuery' }
+        - { in: query, name: q, schema: { type: string } }
+        - { in: query, name: partNumber, schema: { type: string } }
+        - { in: query, name: manufacturer, schema: { type: string } }
+        - { in: query, name: category, schema: { type: string } }
+        - { in: query, name: machineModel, schema: { type: string } }
+      responses:
+        '200': { description: Paginated parts list }
+    post:
+      tags: [Spare Parts]
+      security: [{ bearerAuth: [] }]
+      summary: Create spare part definition
+      responses:
+        '201': { description: Spare part created }
+        '409': { $ref: '#/components/responses/ConflictError' }
+
+  /parts/{id}:
+    get:
+      tags: [Spare Parts]
+      summary: Get spare part details
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Spare part retrieved }
+    patch:
+      tags: [Spare Parts]
+      security: [{ bearerAuth: [] }]
+      summary: Update spare part definition
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Spare part updated }
+
+  /inventory:
+    get:
+      tags: [Inventory]
+      summary: List and filter inventory with stock confidence indicators
+      parameters:
+        - { $ref: '#/components/parameters/PageQuery' }
+        - { $ref: '#/components/parameters/LimitQuery' }
+        - { in: query, name: q, schema: { type: string } }
+        - { in: query, name: partNumber, schema: { type: string } }
+        - { in: query, name: manufacturer, schema: { type: string } }
+        - { in: query, name: category, schema: { type: string } }
+        - { in: query, name: availableOnly, schema: { type: boolean } }
+        - { in: query, name: lowStockOnly, schema: { type: boolean } }
+        - { in: query, name: lng, schema: { type: number } }
+        - { in: query, name: lat, schema: { type: number } }
+        - { in: query, name: radiusKm, schema: { type: number } }
+      responses:
+        '200': { description: Paginated inventory list }
+    post:
+      tags: [Inventory]
+      security: [{ bearerAuth: [] }]
+      summary: Add inventory record
+      responses:
+        '201': { description: Inventory created }
+
+  /inventory/{id}:
+    patch:
+      tags: [Inventory]
+      security: [{ bearerAuth: [] }]
+      summary: Update inventory (atomic delta or absolute quantity >= reservedQuantity)
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Inventory updated }
+        '409': { $ref: '#/components/responses/ConflictError' }
+    delete:
+      tags: [Inventory]
+      security: [{ bearerAuth: [] }]
+      summary: Soft-deactivate inventory record (blocked if reservedQuantity > 0)
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Inventory deactivated }
+
+  /inventory/import:
+    post:
+      tags: [Inventory]
+      security: [{ bearerAuth: [] }]
+      summary: Import industrial inventory from CSV (max 2MB, 2000 rows)
+      parameters:
+        - in: query
+          name: mode
+          schema: { type: string, enum: [upsert, insert_only, update_only], default: upsert }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200': { description: Import summary with inserted, updated, and rejected rows }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /inventory/{id}/confirm:
+    post:
+      tags: [Inventory]
+      security: [{ bearerAuth: [] }]
+      summary: Confirm live stock availability and refresh stock confidence score
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Stock confirmed }
+
+  /search/extract:
+    post:
+      tags: [Intelligent Search]
+      summary: Extract structured part requirements from natural language (Gemini + deterministic fallback)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                  example: Our CNC machine requires an SKF 6205 bearing urgently. Need two units within three hours near Nagpur MIDC.
+      responses:
+        '200': { description: Extracted requirement parameters and extraction source }
+
+  /search:
+    post:
+      tags: [Intelligent Search]
+      summary: Hybrid spare part search and explainable supplier recovery ranking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text: { type: string }
+                partNumber: { type: string }
+                manufacturer: { type: string }
+                category: { type: string }
+                quantity: { type: integer, default: 1 }
+                maxDeliveryHours: { type: number }
+                coordinates: { $ref: '#/components/schemas/Coordinates' }
+                radiusKm: { type: number, default: 150 }
+      responses:
+        '200': { description: Ranked results separated into exactMatches, potentialMatches, and alternativeParts }
+
+  /requests:
+    post:
+      tags: [Emergency SOS]
+      security: [{ bearerAuth: [] }]
+      summary: Create emergency spare-part request and notify matching suppliers
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKeyHeader' }]
+      responses:
+        '201': { description: Emergency request created }
+    get:
+      tags: [Emergency SOS]
+      security: [{ bearerAuth: [] }]
+      summary: List emergency requests scoped by organization & role
+      responses:
+        '200': { description: Paginated emergency requests }
+
+  /requests/{id}:
+    get:
+      tags: [Emergency SOS]
+      security: [{ bearerAuth: [] }]
+      summary: Get emergency request details and authorized quotations
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Emergency request details }
+
+  /requests/{id}/respond:
+    post:
+      tags: [Emergency SOS]
+      security: [{ bearerAuth: [] }]
+      summary: Supplier submits quotation and stock confirmation
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '201': { description: Supplier quotation submitted }
+
+  /requests/{id}/accept:
+    post:
+      tags: [Emergency SOS]
+      security: [{ bearerAuth: [] }]
+      summary: Accept a supplier quotation and atomically reserve stock
+      parameters:
+        - { $ref: '#/components/parameters/IdParam' }
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      responses:
+        '200': { description: Quotation accepted and stock reserved }
+
+  /requests/{id}/cancel:
+    post:
+      tags: [Emergency SOS]
+      security: [{ bearerAuth: [] }]
+      summary: Cancel emergency request and release any active reservation
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Request cancelled }
+
+  /requests/{id}/status:
+    patch:
+      tags: [Emergency SOS]
+      security: [{ bearerAuth: [] }]
+      summary: Transition emergency request state (DISPATCHED -> DELIVERED -> CLOSED)
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Status transitioned }
+        '409': { $ref: '#/components/responses/ConflictError' }
+
+  /reservations:
+    get:
+      tags: [Reservations]
+      security: [{ bearerAuth: [] }]
+      summary: List organization reservations
+      responses:
+        '200': { description: Paginated reservations }
+    post:
+      tags: [Reservations]
+      security: [{ bearerAuth: [] }]
+      summary: Atomically reserve stock with concurrency & idempotency protection
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKeyHeader' }]
+      responses:
+        '201': { description: Reservation created }
+        '409': { $ref: '#/components/responses/ConflictError' }
+
+  /reservations/{id}:
+    get:
+      tags: [Reservations]
+      security: [{ bearerAuth: [] }]
+      summary: Get reservation details
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Reservation retrieved }
+
+  /reservations/{id}/cancel:
+    post:
+      tags: [Reservations]
+      security: [{ bearerAuth: [] }]
+      summary: Cancel active reservation and atomically release stock
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Reservation cancelled }
+
+  /reservations/{id}/fulfill:
+    post:
+      tags: [Reservations]
+      security: [{ bearerAuth: [] }]
+      summary: Fulfill active reservation and deduct stock
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Reservation fulfilled }
+
+  /resources:
+    get:
+      tags: [Resource Sharing]
+      summary: Browse inter-factory surplus shared spare parts
+      responses:
+        '200': { description: Paginated shared resources }
+    post:
+      tags: [Resource Sharing]
+      security: [{ bearerAuth: [] }]
+      summary: List surplus spare part for inter-factory sharing
+      responses:
+        '201': { description: Shared resource listed }
+
+  /resources/{id}/request:
+    post:
+      tags: [Resource Sharing]
+      security: [{ bearerAuth: [] }]
+      summary: Request transfer of a shared industrial spare part
+      parameters:
+        - { $ref: '#/components/parameters/IdParam' }
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      responses:
+        '201': { description: Transfer requested }
+
+  /resources/transfers/{transferId}/decide:
+    patch:
+      tags: [Resource Sharing]
+      security: [{ bearerAuth: [] }]
+      summary: Owner organization approves or rejects a transfer request
+      parameters:
+        - in: path
+          name: transferId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Transfer decision recorded }
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      security: [{ bearerAuth: [] }]
+      summary: List persisted notifications for user organization
+      responses:
+        '200': { description: Notifications retrieved }
+
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      security: [{ bearerAuth: [] }]
+      summary: Mark notification as read
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200': { description: Marked as read }
+
+  /notifications/read-all:
+    patch:
+      tags: [Notifications]
+      security: [{ bearerAuth: [] }]
+      summary: Mark all organization notifications as read
+      responses:
+        '200': { description: All marked as read }
+
+  /analytics/overview:
+    get:
+      tags: [Analytics]
+      security: [{ bearerAuth: [] }]
+      summary: Database-driven overview metrics for inventory, requests, response times, and estimated downtime avoided
+      parameters:
+        - { in: query, name: from, schema: { type: string, format: date-time } }
+        - { in: query, name: to, schema: { type: string, format: date-time } }
+      responses:
+        '200': { description: Overview analytics }
+
+  /analytics/suppliers:
+    get:
+      tags: [Analytics]
+      security: [{ bearerAuth: [] }]
+      summary: Database-driven supplier performance & verification analytics
+      responses:
+        '200': { description: Supplier analytics }
+
+  /analytics/inventory:
+    get:
+      tags: [Analytics]
+      security: [{ bearerAuth: [] }]
+      summary: Database-driven inventory breakdown by category, condition, and staleness
+      responses:
+        '200': { description: Inventory analytics }
+
+  /analytics/downtime:
+    get:
+      tags: [Analytics]
+      security: [{ bearerAuth: [] }]
+      summary: Aggregated estimated downtime avoided from emergency procurement records
+      responses:
+        '200': { description: Downtime analytics }
+
+  /analytics/downtime/calculate:
+    post:
+      tags: [Analytics]
+      security: [{ bearerAuth: [] }]
+      summary: Deterministic downtime cost & savings impact calculator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hourlyDowntimeCost, baselineProcurementHours, proposedProcurementHours]
+              properties:
+                hourlyDowntimeCost: { type: number, example: 50000 }
+                baselineProcurementHours: { type: number, example: 24 }
+                proposedProcurementHours: { type: number, example: 3 }
+                elapsedDowntimeHours: { type: number, default: 0, example: 2 }
+                estimatedRepairHours: { type: number, default: 0, example: 1.5 }
+                currency: { type: string, default: INR }
+      responses:
+        '200': { description: Calculated downtime impact estimates }
