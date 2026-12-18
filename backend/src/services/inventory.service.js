@@ -1,8 +1,10 @@
 import {
   ERROR_CODES,
   INVENTORY_SOURCE_TYPES,
+  NOTIFICATION_TYPES,
   ROLES,
 } from '../constants/index.js';
+import { emitDomainEvent } from './eventBus.js';
 import { Inventory } from '../models/Inventory.model.js';
 import { Organization } from '../models/Organization.model.js';
 import { SparePart } from '../models/SparePart.model.js';
@@ -462,5 +464,11 @@ export async function confirmInventoryStock(user, inventoryId, payload = {}, con
     requestId: context.requestId,
   });
 
-  return enrichInventoryItem(updated);
+  const enriched = enrichInventoryItem(updated);
+  emitDomainEvent(NOTIFICATION_TYPES.STOCK_CONFIRMED, {
+    inventory: enriched,
+    targetOrgIds: [String(existing.organizationId)],
+  });
+
+  return enriched;
 }

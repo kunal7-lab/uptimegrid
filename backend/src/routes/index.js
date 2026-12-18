@@ -9,6 +9,8 @@ import searchRoutes from './search.routes.js';
 import emergencyRoutes from './emergency.routes.js';
 import reservationRoutes from './reservation.routes.js';
 import resourceSharingRoutes from './resourceSharing.routes.js';
+import notificationRoutes from './notification.routes.js';
+import analyticsRoutes from './analytics.routes.js';
 
 export function createApiRouter() {
   const router = Router();
@@ -22,5 +24,7 @@ export function createApiRouter() {
   router.use('/requests', emergencyRoutes);
   router.use('/reservations', reservationRoutes);
   router.use('/resources', resourceSharingRoutes);
+  router.use('/notifications', notificationRoutes);
+  router.use('/analytics', analyticsRoutes);
   return router;
 }

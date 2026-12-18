@@ -2,14 +2,18 @@ import http from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
+import { startReservationExpiryJob, stopReservationExpiryJob } from './jobs/reservationExpiry.job.js';
+import { initializeSocketServer } from './sockets/index.js';
 import { logger } from './utils/logger.js';
 
 let serverInstance = null;
+let ioInstance = null;
 
 export async function startServer() {
   const app = createApp();
   const server = http.createServer(app);
   serverInstance = server;
+  ioInstance = initializeSocketServer(server);
 
   try {
     await connectDatabase();
@@ -19,6 +23,8 @@ export async function startServer() {
       process.exit(1);
     }
   }
+
+  startReservationExpiryJob();
 
   await new Promise((resolve) => {
     server.listen(env.PORT, () => {
@@ -44,6 +50,10 @@ async function shutdown(signal) {
   forceTimer.unref();
 
   try {
+    stopReservationExpiryJob();
+    if (ioInstance) {
+      ioInstance.close();
+    }
     if (serverInstance) {
       await new Promise((resolve) => serverInstance.close(resolve));
     }
