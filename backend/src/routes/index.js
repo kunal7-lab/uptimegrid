@@ -5,6 +5,7 @@ import organizationRoutes from './organization.routes.js';
 import supplierRoutes from './supplier.routes.js';
 import partRoutes from './part.routes.js';
 import inventoryRoutes from './inventory.routes.js';
+import searchRoutes from './search.routes.js';
 
 export function createApiRouter() {
   const router = Router();
@@ -14,5 +15,6 @@ export function createApiRouter() {
   router.use('/suppliers', supplierRoutes);
   router.use('/parts', partRoutes);
   router.use('/inventory', inventoryRoutes);
+  router.use('/search', searchRoutes);
   return router;
 }
