@@ -135,12 +135,12 @@ export function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-() text-()">
+    <div className="min-h-screen bg-(--ug-bg) text-(--ug-text)">
       <PublicNavbar />
 
       <main>
         {/* 1. Hero Section */}
-        <section className="relative border-b border-() ug-blueprint-grid">
+        <section className="relative border-b border-(--ug-border) ug-blueprint-grid">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-20">
             <motion.div
               initial={{ opacity: 0, y: 16 }}
@@ -153,12 +153,12 @@ export function LandingPage() {
                 <Badge tone="neutral">JUNCTION 2027 • NAGPUR MIDC</Badge>
               </div>
 
-              <h1 className="font-display text-4xl font-bold leading-[1.02] tracking-tight text-() sm:text-5xl lg:text-6xl">
+              <h1 className="font-display text-4xl font-bold leading-[1.02] tracking-tight text-(--ug-text) sm:text-5xl lg:text-6xl">
                 DOWNTIME <br />
-                <span className="text-()">ENDS HERE.</span>
+                <span className="text-(--ug-accent)">ENDS HERE.</span>
               </h1>
 
-              <p className="max-w-xl text-base leading-relaxed text-() sm:text-lg">
+              <p className="max-w-xl text-base leading-relaxed text-(--ug-text-muted) sm:text-lg">
                 Industrial Emergency Response &amp; Resource Sharing Network. Discover verified
                 spare parts, compare explainable recovery options, reserve stock atomically, and
                 coordinate urgent dispatch across Nagpur MIDC, MIHAN, and Butibori.
@@ -187,19 +187,19 @@ export function LandingPage() {
               </div>
 
               {/* Real Backend Telemetry Strip */}
-              <div className="grid grid-cols-3 gap-3 border-t border-() pt-5">
+              <div className="grid grid-cols-3 gap-3 border-t border-(--ug-border) pt-5">
                 <div>
-                  <div className="font-mono text-[11px] uppercase text-()">
+                  <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                     API Gateway
                   </div>
                   <div className="mt-1 flex items-center gap-1.5 font-mono text-xs font-semibold">
                     <span
                       className={`h-2 w-2 rounded-full ${
                         systemStatus.apiOnline === true
-                          ? 'bg-()'
+                          ? 'bg-(--ug-success)'
                           : systemStatus.apiOnline === false
-                            ? 'bg-()'
-                            : 'bg-()'
+                            ? 'bg-(--ug-emergency)'
+                            : 'bg-(--ug-warning)'
                       }`}
                     />
                     {systemStatus.apiOnline === true
@@ -210,7 +210,7 @@ export function LandingPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="font-mono text-[11px] uppercase text-()">
+                  <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                     Database State
                   </div>
                   <div className="mt-1 font-mono text-xs font-semibold">
@@ -222,7 +222,7 @@ export function LandingPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="font-mono text-[11px] uppercase text-()">
+                  <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                     Parser Mode
                   </div>
                   <div className="mt-1 font-mono text-xs font-semibold">
@@ -244,26 +244,26 @@ export function LandingPage() {
         </section>
 
         {/* 2. Network Status & Intelligent Quick Search */}
-        <section className="border-b border-() bg-() py-12">
+        <section className="border-b border-(--ug-border) bg-(--ug-surface) py-12">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-5">
                 <Badge tone="amber">INTELLIGENT REQUIREMENT PARSER</Badge>
-                <h2 className="mt-3 font-display text-2xl font-bold text-() sm:text-3xl">
+                <h2 className="mt-3 font-display text-2xl font-bold text-(--ug-text) sm:text-3xl">
                   Describe the Machine Breakdown in Plain Language
                 </h2>
-                <p className="mt-2 text-sm text-()">
+                <p className="mt-2 text-sm text-(--ug-text-muted)">
                   UPTIMEGRID extracts part numbers, manufacturers, quantities, urgency, and
                   delivery deadlines, then searches verified supplier inventory.
                 </p>
               </div>
 
               <div className="lg:col-span-7">
-                <Card className="border-() bg-()">
+                <Card className="border-(--ug-border-strong) bg-(--ug-bg)">
                   <form onSubmit={handleQuickExtract} className="space-y-3">
                     <label
                       htmlFor="landing-nl-search"
-                      className="block font-mono text-[11px] uppercase tracking-wider text-()"
+                      className="block font-mono text-[11px] uppercase tracking-wider text-(--ug-text-muted)"
                     >
                       Natural-Language Spare Requirement
                     </label>
@@ -272,11 +272,11 @@ export function LandingPage() {
                       rows={2}
                       value={quickQuery}
                       onChange={(e) => setQuickQuery(e.target.value)}
-                      className="w-full border border-() bg-() p-3 font-mono text-sm text-() focus:border-() focus:outline-none"
+                      className="w-full border border-(--ug-border) bg-(--ug-surface) p-3 font-mono text-sm text-(--ug-text) focus:border-(--ug-accent) focus:outline-none"
                       placeholder="e.g., Need two SKF 6205 bearings within three hours near Nagpur MIDC"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <span className="font-mono text-[11px] text-()">
+                      <span className="font-mono text-[11px] text-(--ug-text-muted)">
                         Calls POST /api/search/extract (Gemini or deterministic fallback)
                       </span>
                       <div className="flex flex-wrap gap-2">
@@ -293,37 +293,37 @@ export function LandingPage() {
                   </form>
 
                   {extractedPreview?.extracted && (
-                    <div className="mt-4 border-t border-() pt-3">
+                    <div className="mt-4 border-t border-(--ug-border) pt-3">
                       <div className="mb-2 flex items-center justify-between">
-                        <span className="font-mono text-[11px] uppercase text-()">
+                        <span className="font-mono text-[11px] uppercase text-(--ug-accent)">
                           Extracted Parameters ({extractedPreview.source})
                         </span>
                         <Link
                           to={`/search?q=${encodeURIComponent(quickQuery)}`}
-                          className="font-mono text-xs text-() underline"
+                          className="font-mono text-xs text-(--ug-accent) underline"
                         >
                           Open Ranked Results →
                         </Link>
                       </div>
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        <div className="border border-() bg-() p-2">
-                          <div className="text-[10px] uppercase text-()">
+                        <div className="border border-(--ug-border) bg-(--ug-surface) p-2">
+                          <div className="text-[10px] uppercase text-(--ug-text-muted)">
                             Part No
                           </div>
                           <div className="font-mono text-xs font-semibold">
                             {extractedPreview.extracted.partNumber || '—'}
                           </div>
                         </div>
-                        <div className="border border-() bg-() p-2">
-                          <div className="text-[10px] uppercase text-()">
+                        <div className="border border-(--ug-border) bg-(--ug-surface) p-2">
+                          <div className="text-[10px] uppercase text-(--ug-text-muted)">
                             Brand
                           </div>
                           <div className="font-mono text-xs font-semibold">
                             {extractedPreview.extracted.manufacturer || '—'}
                           </div>
                         </div>
-                        <div className="border border-() bg-() p-2">
-                          <div className="text-[10px] uppercase text-()">
+                        <div className="border border-(--ug-border) bg-(--ug-surface) p-2">
+                          <div className="text-[10px] uppercase text-(--ug-text-muted)">
                             Qty / Urgency
                           </div>
                           <div className="font-mono text-xs font-semibold">
@@ -331,8 +331,8 @@ export function LandingPage() {
                             {extractedPreview.extracted.urgency}
                           </div>
                         </div>
-                        <div className="border border-() bg-() p-2">
-                          <div className="text-[10px] uppercase text-()">
+                        <div className="border border-(--ug-border) bg-(--ug-surface) p-2">
+                          <div className="text-[10px] uppercase text-(--ug-text-muted)">
                             Deadline
                           </div>
                           <div className="font-mono text-xs font-semibold">
@@ -351,7 +351,7 @@ export function LandingPage() {
         </section>
 
         {/* 3. Industrial Categories */}
-        <section className="border-b border-() py-14">
+        <section className="border-b border-(--ug-border) py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -360,7 +360,7 @@ export function LandingPage() {
                   Critical Industrial Spare Categories
                 </h2>
               </div>
-              <Link to="/search" className="text-sm font-medium text-() hover:underline">
+              <Link to="/search" className="text-sm font-medium text-(--ug-accent) hover:underline">
                 Browse full search →
               </Link>
             </div>
@@ -370,18 +370,18 @@ export function LandingPage() {
                 <Link
                   key={category}
                   to={`/search?category=${encodeURIComponent(category)}`}
-                  className="group flex items-center justify-between border border-() bg-() p-4 transition-colors hover:border-()"
+                  className="group flex items-center justify-between border border-(--ug-border) bg-(--ug-surface) p-4 transition-colors hover:border-(--ug-accent)"
                 >
                   <div>
-                    <div className="font-mono text-xs font-bold tracking-wider text-() group-hover:text-()">
+                    <div className="font-mono text-xs font-bold tracking-wider text-(--ug-text) group-hover:text-(--ug-accent)">
                       {category}
                     </div>
-                    <div className="mt-1 text-xs text-()">
+                    <div className="mt-1 text-xs text-(--ug-text-muted)">
                       Search stock &amp; suppliers
                     </div>
                   </div>
                   <Wrench
-                    className="h-4 w-4 text-() group-hover:text-()"
+                    className="h-4 w-4 text-(--ug-text-muted) group-hover:text-(--ug-accent)"
                     aria-hidden="true"
                   />
                 </Link>
@@ -391,7 +391,7 @@ export function LandingPage() {
         </section>
 
         {/* 4. How UPTIMEGRID Works */}
-        <section id="how-it-works" className="border-b border-() bg-() py-14">
+        <section id="how-it-works" className="border-b border-(--ug-border) bg-(--ug-surface) py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <div className="max-w-2xl">
               <Badge tone="amber">OPERATIONAL PIPELINE</Badge>
@@ -402,16 +402,16 @@ export function LandingPage() {
 
             <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               {HOW_IT_WORKS_STEPS.map(({ step, title, description, icon: Icon }) => (
-                <Card key={step} className="bg-() flex flex-col justify-between">
+                <Card key={step} className="bg-(--ug-bg) flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-()">
+                      <span className="font-mono text-xs font-bold text-(--ug-accent)">
                         STEP {step}
                       </span>
-                      <Icon className="h-5 w-5 text-()" aria-hidden="true" />
+                      <Icon className="h-5 w-5 text-(--ug-accent)" aria-hidden="true" />
                     </div>
                     <h3 className="mt-4 font-display text-base font-bold">{title}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-()">
+                    <p className="mt-2 text-sm leading-relaxed text-(--ug-text-muted)">
                       {description}
                     </p>
                   </div>
@@ -422,18 +422,18 @@ export function LandingPage() {
         </section>
 
         {/* 5. Recovery Priority Engine + Stock Confidence + Technical Compatibility */}
-        <section className="border-b border-() py-14">
+        <section className="border-b border-(--ug-border) py-14">
           <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-3">
             {/* Recovery Priority Engine */}
             <Card className="space-y-4">
               <div className="flex items-center justify-between">
                 <Badge tone="amber">RECOVERY PRIORITY ENGINE</Badge>
-                <Gauge className="h-5 w-5 text-()" aria-hidden="true" />
+                <Gauge className="h-5 w-5 text-(--ug-accent)" aria-hidden="true" />
               </div>
               <h3 className="font-display text-xl font-bold">
                 Deterministic Supplier Ranking
               </h3>
-              <p className="font-mono text-xs text-()">
+              <p className="font-mono text-xs text-(--ug-accent)">
                 Score = 100 × (0.40T + 0.25A + 0.20E + 0.10D + 0.05V)
               </p>
               <div className="space-y-2.5 pt-1">
@@ -446,19 +446,19 @@ export function LandingPage() {
                 ].map((item) => (
                   <div key={item.label} className="space-y-1">
                     <div className="flex justify-between text-xs">
-                      <span className="text-()">{item.label}</span>
+                      <span className="text-(--ug-text-muted)">{item.label}</span>
                       <span className="font-mono font-semibold">{item.pct}%</span>
                     </div>
-                    <div className="h-1.5 w-full bg-()">
+                    <div className="h-1.5 w-full bg-(--ug-surface-elevated)">
                       <div
-                        className="h-full bg-()"
+                        className="h-full bg-(--ug-accent)"
                         style={{ width: `${item.pct * 2}%` }}
                       />
                     </div>
                   </div>
                 ))}
               </div>
-              <p className="text-xs text-()">
+              <p className="text-xs text-(--ug-text-muted)">
                 Scores are explainable heuristics; straight-line Haversine distance is explicitly
                 distinguished from road travel time.
               </p>
@@ -468,37 +468,37 @@ export function LandingPage() {
             <Card className="space-y-4">
               <div className="flex items-center justify-between">
                 <Badge tone="success">STOCK CONFIDENCE ENGINE</Badge>
-                <Clock className="h-5 w-5 text-()" aria-hidden="true" />
+                <Clock className="h-5 w-5 text-(--ug-success)" aria-hidden="true" />
               </div>
               <h3 className="font-display text-xl font-bold">
                 Transparent Inventory Freshness
               </h3>
-              <p className="text-sm text-()">
+              <p className="text-sm text-(--ug-text-muted)">
                 Maintenance teams immediately see whether stock was freshly confirmed or risks
                 being stale.
               </p>
               <div className="space-y-2.5">
-                <div className="border border-()/40 bg-() p-3">
-                  <div className="font-mono text-xs font-bold text-()">
+                <div className="border border-(--ug-success)/40 bg-(--ug-success-soft) p-3">
+                  <div className="font-mono text-xs font-bold text-(--ug-success)">
                     Recently confirmed
                   </div>
-                  <div className="mt-0.5 text-xs text-()">
+                  <div className="mt-0.5 text-xs text-(--ug-text-muted)">
                     Verified supplier &amp; confirmation logged within 72 hours.
                   </div>
                 </div>
-                <div className="border border-()/40 bg-() p-3">
-                  <div className="font-mono text-xs font-bold text-()">
+                <div className="border border-(--ug-warning)/40 bg-(--ug-warning-soft) p-3">
+                  <div className="font-mono text-xs font-bold text-(--ug-warning)">
                     Confirmation recommended
                   </div>
-                  <div className="mt-0.5 text-xs text-()">
+                  <div className="mt-0.5 text-xs text-(--ug-text-muted)">
                     Confirm physical bin count before dispatching maintenance crew.
                   </div>
                 </div>
-                <div className="border border-()/40 bg-() p-3">
-                  <div className="font-mono text-xs font-bold text-()">
+                <div className="border border-(--ug-emergency)/40 bg-(--ug-emergency-soft) p-3">
+                  <div className="font-mono text-xs font-bold text-(--ug-emergency)">
                     Stale inventory
                   </div>
-                  <div className="mt-0.5 text-xs text-()">
+                  <div className="mt-0.5 text-xs text-(--ug-text-muted)">
                     Unverified or outdated listing — never treated as guaranteed stock.
                   </div>
                 </div>
@@ -514,32 +514,32 @@ export function LandingPage() {
               <h3 className="font-display text-xl font-bold">
                 Strict Match Separation
               </h3>
-              <ul className="space-y-3 text-sm text-()">
+              <ul className="space-y-3 text-sm text-(--ug-text-muted)">
                 <li className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-()" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-(--ug-success)" />
                   <span>
-                    <strong className="text-()">Exact Matches:</strong> Verified part
+                    <strong className="text-(--ug-text)">Exact Matches:</strong> Verified part
                     number, brand, and non-conflicting technical specs.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-()" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-(--ug-warning)" />
                   <span>
-                    <strong className="text-()">Potential Matches:</strong> Related
+                    <strong className="text-(--ug-text)">Potential Matches:</strong> Related
                     series or fuzzy matches flagged for confirmation.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-()" />
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-(--ug-emergency)" />
                   <span>
-                    <strong className="text-()">Alternative Parts:</strong> Clearly
+                    <strong className="text-(--ug-text)">Alternative Parts:</strong> Clearly
                     marked as requiring technical verification before procurement.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <Share2 className="mt-0.5 h-4 w-4 shrink-0 text-()" />
+                  <Share2 className="mt-0.5 h-4 w-4 shrink-0 text-(--ug-accent)" />
                   <span>
-                    <strong className="text-()">Inter-Factory Sharing:</strong>{' '}
+                    <strong className="text-(--ug-text)">Inter-Factory Sharing:</strong>{' '}
                     Surplus maintenance spares with explicit loan/return terms.
                   </span>
                 </li>
@@ -549,14 +549,14 @@ export function LandingPage() {
         </section>
 
         {/* 6. Emergency SOS & Supplier Network Preview */}
-        <section className="border-b border-() bg-() py-14">
+        <section className="border-b border-(--ug-border) bg-(--ug-surface) py-14">
           <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-2">
-            <Card className="bg-() space-y-4">
+            <Card className="bg-(--ug-bg) space-y-4">
               <Badge tone="emergency">EMERGENCY SOS WORKFLOW</Badge>
               <h3 className="font-display text-2xl font-bold">
                 Validated Procurement State Machine
               </h3>
-              <p className="text-sm text-()">
+              <p className="text-sm text-(--ug-text-muted)">
                 Broadcast critical breakdowns to nearby matching suppliers, compare quotes, lock
                 inventory atomically, and track delivery in real time over Socket.IO.
               </p>
@@ -564,10 +564,10 @@ export function LandingPage() {
                 {['OPEN', 'QUOTED', 'RESERVED', 'DISPATCHED', 'DELIVERED', 'CLOSED'].map(
                   (state, idx) => (
                     <span key={state} className="inline-flex items-center gap-2">
-                      <span className="border border-() bg-() px-2.5 py-1 text-()">
+                      <span className="border border-(--ug-border) bg-(--ug-surface) px-2.5 py-1 text-(--ug-text)">
                         {state}
                       </span>
-                      {idx < 5 && <span className="text-()">→</span>}
+                      {idx < 5 && <span className="text-(--ug-accent)">→</span>}
                     </span>
                   )
                 )}
@@ -581,28 +581,28 @@ export function LandingPage() {
               </div>
             </Card>
 
-            <Card className="bg-() space-y-4">
+            <Card className="bg-(--ug-bg) space-y-4">
               <Badge tone="amber">REGIONAL SUPPLIER NETWORK</Badge>
               <h3 className="font-display text-2xl font-bold">
                 Geospatial Supplier &amp; Surplus Discovery
               </h3>
-              <p className="text-sm text-()">
+              <p className="text-sm text-(--ug-text-muted)">
                 Explore verified industrial suppliers and participating factory warehouses across
                 MIDC Hingna, MIHAN, Butibori MIDC, and Kalmeshwar using interactive Leaflet maps
                 and list fallbacks.
               </p>
               <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="border border-() bg-() p-3">
-                  <Factory className="mb-1.5 h-4 w-4 text-()" />
+                <div className="border border-(--ug-border) bg-(--ug-surface) p-3">
+                  <Factory className="mb-1.5 h-4 w-4 text-(--ug-accent)" />
                   <div className="font-semibold">Factory Surplus Sharing</div>
-                  <div className="text-()">
+                  <div className="text-(--ug-text-muted)">
                     Borrow or transfer idle crib spares with owner approval.
                   </div>
                 </div>
-                <div className="border border-() bg-() p-3">
-                  <Activity className="mb-1.5 h-4 w-4 text-()" />
+                <div className="border border-(--ug-border) bg-(--ug-surface) p-3">
+                  <Activity className="mb-1.5 h-4 w-4 text-(--ug-success)" />
                   <div className="font-semibold">Real-Time Socket Alerts</div>
-                  <div className="text-()">
+                  <div className="text-(--ug-text-muted)">
                     Organization-isolated room updates with REST recovery.
                   </div>
                 </div>
@@ -619,7 +619,7 @@ export function LandingPage() {
         </section>
 
         {/* 7. Interactive Downtime Impact Calculator */}
-        <section id="calculator" className="border-b border-() py-14">
+        <section id="calculator" className="border-b border-(--ug-border) py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <div className="mb-6 max-w-2xl">
               <Badge tone="amber">QUANTIFY OPERATIONAL RECOVERY</Badge>
@@ -632,7 +632,7 @@ export function LandingPage() {
         </section>
 
         {/* 8. FAQ & Final CTA */}
-        <section id="faq" className="border-b border-() bg-() py-14">
+        <section id="faq" className="border-b border-(--ug-border) bg-(--ug-surface) py-14">
           <div className="mx-auto max-w-4xl px-4 sm:px-6">
             <div className="text-center">
               <Badge tone="neutral">ENGINEERING FAQ</Badge>
@@ -647,23 +647,23 @@ export function LandingPage() {
                 return (
                   <div
                     key={item.q}
-                    className="border border-() bg-()"
+                    className="border border-(--ug-border) bg-(--ug-bg)"
                   >
                     <button
                       type="button"
                       aria-expanded={open}
                       onClick={() => setOpenFaqIdx(open ? -1 : idx)}
-                      className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-display text-sm font-semibold text-() hover:text-() cursor-pointer"
+                      className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-display text-sm font-semibold text-(--ug-text) hover:text-(--ug-accent) cursor-pointer"
                     >
                       <span>{item.q}</span>
                       <ChevronDown
                         className={`h-4 w-4 shrink-0 transition-transform ${
-                          open ? 'rotate-180 text-()' : ''
+                          open ? 'rotate-180 text-(--ug-accent)' : ''
                         }`}
                       />
                     </button>
                     {open && (
-                      <div className="border-t border-() px-5 py-3.5 text-sm leading-relaxed text-()">
+                      <div className="border-t border-(--ug-border) px-5 py-3.5 text-sm leading-relaxed text-(--ug-text-muted)">
                         {item.a}
                       </div>
                     )}
@@ -677,12 +677,12 @@ export function LandingPage() {
         {/* Final Call to Action */}
         <section className="py-14 ug-hazard-stripe">
           <div className="mx-auto max-w-5xl px-4 sm:px-6">
-            <Card className="border-()/60 bg-() text-center sm:p-10">
+            <Card className="border-(--ug-accent)/60 bg-(--ug-surface) text-center sm:p-10">
               <Badge tone="amber">READY FOR PRODUCTION RECOVERY</Badge>
               <h2 className="mt-3 font-display text-3xl font-bold">
                 Stop Calling Around for Missing Spare Parts.
               </h2>
-              <p className="mx-auto mt-2 max-w-2xl text-sm text-()">
+              <p className="mx-auto mt-2 max-w-2xl text-sm text-(--ug-text-muted)">
                 Sign in as a Maintenance Engineer, Supplier, or Warehouse Manager to run live
                 searches, CSV inventory imports, and atomic emergency reservations.
               </p>

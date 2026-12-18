@@ -90,12 +90,12 @@ export function DowntimeCalculatorWidget({ compact = false }) {
   };
 
   return (
-    <Card className="border-()">
+    <Card className="border-(--ug-border-strong)">
       <form onSubmit={handleVerifyWithBackend} className="grid gap-6 lg:grid-cols-12">
         <div className={`space-y-4 ${compact ? 'lg:col-span-7' : 'lg:col-span-7'}`}>
           <div className="flex items-center gap-2">
-            <Calculator className="h-5 w-5 text-()" aria-hidden="true" />
-            <h3 className="font-display text-lg font-bold text-()">
+            <Calculator className="h-5 w-5 text-(--ug-accent)" aria-hidden="true" />
+            <h3 className="font-display text-lg font-bold text-(--ug-text)">
               Downtime Impact Estimator
             </h3>
           </div>
@@ -155,47 +155,47 @@ export function DowntimeCalculatorWidget({ compact = false }) {
           )}
         </div>
 
-        <div className="flex flex-col justify-between border border-() bg-() p-5 lg:col-span-5">
+        <div className="flex flex-col justify-between border border-(--ug-border) bg-(--ug-bg) p-5 lg:col-span-5">
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-() pb-2">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-()">
+            <div className="flex items-center justify-between border-b border-(--ug-border) pb-2">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-(--ug-text-muted)">
                 ESTIMATED IMPACT OUTPUT
               </span>
-              <span className="font-mono text-[10px] uppercase text-()">
+              <span className="font-mono text-[10px] uppercase text-(--ug-accent)">
                 {result.source === 'backend_api' ? 'Backend Verified' : 'Deterministic Preview'}
               </span>
             </div>
 
             <div>
-              <div className="text-xs text-()">Estimated Time Saved</div>
-              <div className="font-mono text-2xl font-bold text-()">
+              <div className="text-xs text-(--ug-text-muted)">Estimated Time Saved</div>
+              <div className="font-mono text-2xl font-bold text-(--ug-accent)">
                 {result.metrics.estimatedTimeSavedHours} hrs
               </div>
             </div>
 
             <div>
-              <div className="text-xs text-()">
+              <div className="text-xs text-(--ug-text-muted)">
                 Estimated Financial Loss Avoided
               </div>
-              <div className="font-mono text-2xl font-bold text-()">
+              <div className="font-mono text-2xl font-bold text-(--ug-success)">
                 {formatINR(result.metrics.estimatedFinancialLossAvoided)}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 border-t border-() pt-3">
+            <div className="grid grid-cols-2 gap-3 border-t border-(--ug-border) pt-3">
               <div>
-                <div className="text-[11px] text-()">
+                <div className="text-[11px] text-(--ug-text-muted)">
                   Current Downtime Cost
                 </div>
-                <div className="font-mono text-sm font-semibold text-()">
+                <div className="font-mono text-sm font-semibold text-(--ug-emergency)">
                   {formatINR(result.metrics.currentEstimatedDowntimeCost)}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-()">
+                <div className="text-[11px] text-(--ug-text-muted)">
                   Total Outage Window
                 </div>
-                <div className="font-mono text-sm font-semibold text-()">
+                <div className="font-mono text-sm font-semibold text-(--ug-text)">
                   {result.metrics.projectedProposedTotalHours}h vs{' '}
                   {result.metrics.projectedBaselineTotalHours}h
                 </div>
@@ -203,8 +203,8 @@ export function DowntimeCalculatorWidget({ compact = false }) {
             </div>
           </div>
 
-          <p className="mt-4 flex items-start gap-2 border-t border-() pt-3 text-[11px] leading-relaxed text-()">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-()" aria-hidden="true" />
+          <p className="mt-4 flex items-start gap-2 border-t border-(--ug-border) pt-3 text-[11px] leading-relaxed text-(--ug-text-muted)">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-(--ug-accent)" aria-hidden="true" />
             <span>
               Estimate only — computed from user-supplied downtime rates and procurement assumptions:
               max(0, baseline − proposed) × hourly rate. Not actual measured financial savings.

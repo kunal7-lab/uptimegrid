@@ -59,14 +59,14 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-() text-()">
+    <div className="min-h-screen bg-(--ug-bg) text-(--ug-text)">
       <PublicNavbar />
       <main className="mx-auto grid max-w-5xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <Card className="p-6 sm:p-8">
             <Badge tone="amber">OPERATOR ACCESS</Badge>
             <h1 className="mt-3 font-display text-2xl font-bold">Sign In to Mission Control</h1>
-            <p className="mt-1 text-sm text-()">
+            <p className="mt-1 text-sm text-(--ug-text-muted)">
               Access spare-part recovery, emergency SOS requests, inventory controls, and live
               reservations.
             </p>
@@ -74,9 +74,9 @@ export function LoginPage() {
             {sessionExpired && (
               <div
                 role="alert"
-                className="mt-4 flex items-center gap-2 border border-()/50 bg-() p-3 text-xs text-()"
+                className="mt-4 flex items-center gap-2 border border-(--ug-warning)/50 bg-(--ug-warning-soft) p-3 text-xs text-(--ug-text)"
               >
-                <AlertCircle className="h-4 w-4 text-() shrink-0" />
+                <AlertCircle className="h-4 w-4 text-(--ug-warning) shrink-0" />
                 <span>Your session expired. Please sign in again to continue.</span>
               </div>
             )}
@@ -84,7 +84,7 @@ export function LoginPage() {
             {error && (
               <div
                 role="alert"
-                className="mt-4 flex items-center gap-2 border border-()/50 bg-() p-3 text-xs text-()"
+                className="mt-4 flex items-center gap-2 border border-(--ug-emergency)/50 bg-(--ug-emergency-soft) p-3 text-xs text-(--ug-emergency)"
               >
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{error}</span>
@@ -118,9 +118,9 @@ export function LoginPage() {
               </Button>
             </form>
 
-            <div className="mt-6 border-t border-() pt-4 text-center text-sm text-()">
+            <div className="mt-6 border-t border-(--ug-border) pt-4 text-center text-sm text-(--ug-text-muted)">
               New plant or supplier?{' '}
-              <Link to="/register" className="font-semibold text-() hover:underline">
+              <Link to="/register" className="font-semibold text-(--ug-accent) hover:underline">
                 Create an account
               </Link>
             </div>
@@ -128,14 +128,14 @@ export function LoginPage() {
         </div>
 
         <div className="lg:col-span-5">
-          <Card className="bg-() space-y-4">
+          <Card className="bg-(--ug-surface) space-y-4">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-()" />
+              <ShieldCheck className="h-5 w-5 text-(--ug-accent)" />
               <h2 className="font-display text-base font-bold">
                 Synthetic Seed Demo Credentials
               </h2>
             </div>
-            <p className="text-xs leading-relaxed text-()">
+            <p className="text-xs leading-relaxed text-(--ug-text-muted)">
               When the backend database is seeded via <code className="font-mono">npm run seed</code>,
               you can pre-fill these clearly labeled synthetic accounts to test each role against
               the live API.
@@ -146,21 +146,21 @@ export function LoginPage() {
                   key={acct.email}
                   type="button"
                   onClick={() => applyDemoCredentials(acct.email)}
-                  className="flex w-full items-center justify-between border border-() bg-() px-3 py-2.5 text-left transition-colors hover:border-() cursor-pointer"
+                  className="flex w-full items-center justify-between border border-(--ug-border) bg-(--ug-bg) px-3 py-2.5 text-left transition-colors hover:border-(--ug-accent) cursor-pointer"
                 >
                   <div>
-                    <div className="text-xs font-semibold text-()">{acct.label}</div>
-                    <div className="font-mono text-[11px] text-()">
+                    <div className="text-xs font-semibold text-(--ug-text)">{acct.label}</div>
+                    <div className="font-mono text-[11px] text-(--ug-text-muted)">
                       {acct.email}
                     </div>
                   </div>
-                  <span className="font-mono text-[10px] uppercase text-()">
+                  <span className="font-mono text-[10px] uppercase text-(--ug-accent)">
                     Fill →
                   </span>
                 </button>
               ))}
             </div>
-            <p className="font-mono text-[11px] text-()">
+            <p className="font-mono text-[11px] text-(--ug-text-muted)">
               Password recovery is handled by organization administrators.
             </p>
           </Card>

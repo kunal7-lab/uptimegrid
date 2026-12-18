@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Clock, Plus, RefreshCw } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -23,6 +23,7 @@ function statusTone(status) {
 }
 
 export function EmergencyListPage() {
+  const navigate = useNavigate();
   const { lastEventAt } = useSelector((state) => state.notifications);
   const [requests, setRequests] = useState([]);
   const [pagination, setPagination] = useState(null);
@@ -75,7 +76,7 @@ export function EmergencyListPage() {
           <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
             Emergency Procurement &amp; Dispatch Board
           </h1>
-          <p className="mt-1 text-sm text-()">
+          <p className="mt-1 text-sm text-(--ug-text-muted)">
             Track breakdown requests from initial SOS broadcast through supplier quotation, atomic
             reservation, and delivery confirmation.
           </p>
@@ -140,7 +141,7 @@ export function EmergencyListPage() {
           title="No emergency requests found"
           description="Create a new Emergency SOS request when a machine breakdown requires urgent spare parts."
           actionLabel="Trigger Emergency SOS"
-          onAction={() => {}}
+          onAction={() => navigate('/app/emergency/new')}
         />
       ) : (
         <>
@@ -151,7 +152,7 @@ export function EmergencyListPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-()">
+                        <span className="font-mono text-xs font-bold text-(--ug-accent)">
                           {reqItem.requestCode}
                         </span>
                         <Badge tone={reqItem.urgency === 'CRITICAL' ? 'emergency' : 'warning'}>
@@ -163,9 +164,9 @@ export function EmergencyListPage() {
                     <Badge tone={statusTone(reqItem.status)}>{reqItem.status}</Badge>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 border-y border-() py-2.5 text-xs">
+                  <div className="grid grid-cols-2 gap-2 border-y border-(--ug-border) py-2.5 text-xs">
                     <div>
-                      <div className="text-[10px] uppercase text-()">
+                      <div className="text-[10px] uppercase text-(--ug-text-muted)">
                         Part / Qty
                       </div>
                       <div className="font-mono font-semibold">
@@ -173,10 +174,10 @@ export function EmergencyListPage() {
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase text-()">
+                      <div className="text-[10px] uppercase text-(--ug-text-muted)">
                         Downtime Rate
                       </div>
-                      <div className="font-mono font-semibold text-()">
+                      <div className="font-mono font-semibold text-(--ug-emergency)">
                         {reqItem.downtimeCostPerHour
                           ? `${formatINR(reqItem.downtimeCostPerHour)}/hr`
                           : 'Not specified'}
@@ -184,9 +185,9 @@ export function EmergencyListPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-()">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-(--ug-text-muted)">
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-()" />
+                      <Clock className="h-3.5 w-3.5 text-(--ug-accent)" />
                       Deadline: {formatDateTime(reqItem.deliveryDeadline)}
                     </span>
                     <span className="font-mono text-[11px]">

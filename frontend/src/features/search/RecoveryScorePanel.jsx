@@ -13,12 +13,12 @@ export function RecoveryScorePanel({ item }) {
   const breakdown = item?.scoreBreakdown || {};
 
   return (
-    <div className="space-y-3 border border-() bg-() p-3.5 text-xs">
-      <div className="flex items-center justify-between border-b border-() pb-2">
-        <span className="font-mono uppercase tracking-wider text-()">
+    <div className="space-y-3 border border-(--ug-border) bg-(--ug-bg) p-3.5 text-xs">
+      <div className="flex items-center justify-between border-b border-(--ug-border) pb-2">
+        <span className="font-mono uppercase tracking-wider text-(--ug-text-muted)">
           Recovery Priority Score (Heuristic)
         </span>
-        <span className="font-mono text-base font-bold text-()">
+        <span className="font-mono text-base font-bold text-(--ug-accent)">
           {item.recoveryScore ?? '—'} / 100
         </span>
       </div>
@@ -30,15 +30,15 @@ export function RecoveryScorePanel({ item }) {
           return (
             <div key={key} className="space-y-1">
               <div className="flex justify-between text-[11px]">
-                <span className="text-()">
+                <span className="text-(--ug-text-muted)">
                   {label} <span className="font-mono opacity-75">({weight})</span>
                 </span>
-                <span className="font-mono font-semibold text-()">
+                <span className="font-mono font-semibold text-(--ug-text)">
                   {rawVal.toFixed(2)}
                 </span>
               </div>
-              <div className="h-1.5 w-full bg-()">
-                <div className="h-full bg-()" style={{ width: `${pct}%` }} />
+              <div className="h-1.5 w-full bg-(--ug-surface-elevated)">
+                <div className="h-full bg-(--ug-accent)" style={{ width: `${pct}%` }} />
               </div>
             </div>
           );
@@ -46,12 +46,12 @@ export function RecoveryScorePanel({ item }) {
       </div>
 
       {item.matchEvidence?.length > 0 && (
-        <div className="space-y-1 border-t border-() pt-2">
-          <div className="font-mono text-[10px] uppercase text-()">
+        <div className="space-y-1 border-t border-(--ug-border) pt-2">
+          <div className="font-mono text-[10px] uppercase text-(--ug-text-muted)">
             Match Evidence
           </div>
           {item.matchEvidence.map((ev) => (
-            <div key={ev} className="flex items-start gap-1.5 text-[11px] text-()">
+            <div key={ev} className="flex items-start gap-1.5 text-[11px] text-(--ug-success)">
               <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" />
               <span>{ev}</span>
             </div>
@@ -60,12 +60,12 @@ export function RecoveryScorePanel({ item }) {
       )}
 
       {item.specConflicts?.length > 0 && (
-        <div className="space-y-1 border-t border-() pt-2">
-          <div className="font-mono text-[10px] uppercase text-()">
+        <div className="space-y-1 border-t border-(--ug-border) pt-2">
+          <div className="font-mono text-[10px] uppercase text-(--ug-emergency)">
             Compatibility Warnings
           </div>
           {item.specConflicts.map((warn) => (
-            <div key={warn} className="flex items-start gap-1.5 text-[11px] text-()">
+            <div key={warn} className="flex items-start gap-1.5 text-[11px] text-(--ug-emergency)">
               <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
               <span>{warn}</span>
             </div>
@@ -74,20 +74,20 @@ export function RecoveryScorePanel({ item }) {
       )}
 
       {item.missingInformation?.length > 0 && (
-        <div className="space-y-1 border-t border-() pt-2">
-          <div className="font-mono text-[10px] uppercase text-()">
+        <div className="space-y-1 border-t border-(--ug-border) pt-2">
+          <div className="font-mono text-[10px] uppercase text-(--ug-text-muted)">
             Missing / Unverified Inputs
           </div>
           {item.missingInformation.map((info) => (
-            <div key={info} className="flex items-start gap-1.5 text-[11px] text-()">
-              <Info className="mt-0.5 h-3 w-3 shrink-0 text-()" />
+            <div key={info} className="flex items-start gap-1.5 text-[11px] text-(--ug-text-muted)">
+              <Info className="mt-0.5 h-3 w-3 shrink-0 text-(--ug-warning)" />
               <span>{info}</span>
             </div>
           ))}
         </div>
       )}
 
-      <div className="border-t border-() pt-2 text-[10px] text-()">
+      <div className="border-t border-(--ug-border) pt-2 text-[10px] text-(--ug-text-muted)">
         {item.deliveryAssumptions?.basedOn ||
           'Delivery estimates reflect supplier-declared dispatch readiness; live traffic is not modeled.'}
       </div>
@@ -99,39 +99,39 @@ export function ComparisonMatrix({ items = [], onRemove }) {
   if (items.length === 0) return null;
 
   return (
-    <div className="overflow-x-auto border border-() bg-()">
+    <div className="overflow-x-auto border border-(--ug-border-strong) bg-(--ug-surface)">
       <table className="w-full min-w-170 text-left text-xs">
-        <thead className="border-b border-() bg-() font-mono uppercase text-()">
+        <thead className="border-b border-(--ug-border) bg-(--ug-surface-elevated) font-mono uppercase text-(--ug-text-muted)">
           <tr>
             <th className="p-3">Metric</th>
             {items.map((item) => (
               <th key={item.inventoryId} className="p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-()">{item.supplierName}</span>
+                  <span className="text-(--ug-text)">{item.supplierName}</span>
                   <button
                     type="button"
                     onClick={() => onRemove(item.inventoryId)}
-                    className="text-[10px] text-() hover:underline cursor-pointer"
+                    className="text-[10px] text-(--ug-emergency) hover:underline cursor-pointer"
                   >
                     Remove
                   </button>
                 </div>
-                <div className="font-mono text-[10px] text-()">{item.partNumber}</div>
+                <div className="font-mono text-[10px] text-(--ug-accent)">{item.partNumber}</div>
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-()">
+        <tbody className="divide-y divide-(--ug-border)">
           <tr>
-            <td className="p-3 font-medium text-()">Recovery Score</td>
+            <td className="p-3 font-medium text-(--ug-text-muted)">Recovery Score</td>
             {items.map((item) => (
-              <td key={item.inventoryId} className="p-3 font-mono font-bold text-()">
+              <td key={item.inventoryId} className="p-3 font-mono font-bold text-(--ug-accent)">
                 {item.recoveryScore} / 100
               </td>
             ))}
           </tr>
           <tr>
-            <td className="p-3 font-medium text-()">Match Tier</td>
+            <td className="p-3 font-medium text-(--ug-text-muted)">Match Tier</td>
             {items.map((item) => (
               <td key={item.inventoryId} className="p-3 font-mono">
                 {item.matchTier}
@@ -139,7 +139,7 @@ export function ComparisonMatrix({ items = [], onRemove }) {
             ))}
           </tr>
           <tr>
-            <td className="p-3 font-medium text-()">Available Qty</td>
+            <td className="p-3 font-medium text-(--ug-text-muted)">Available Qty</td>
             {items.map((item) => (
               <td key={item.inventoryId} className="p-3 font-mono">
                 {item.availableQuantity} units
@@ -147,7 +147,7 @@ export function ComparisonMatrix({ items = [], onRemove }) {
             ))}
           </tr>
           <tr>
-            <td className="p-3 font-medium text-()">Unit Price</td>
+            <td className="p-3 font-medium text-(--ug-text-muted)">Unit Price</td>
             {items.map((item) => (
               <td key={item.inventoryId} className="p-3 font-mono">
                 {formatINR(item.unitPrice)}
@@ -155,7 +155,7 @@ export function ComparisonMatrix({ items = [], onRemove }) {
             ))}
           </tr>
           <tr>
-            <td className="p-3 font-medium text-()">Declared Dispatch</td>
+            <td className="p-3 font-medium text-(--ug-text-muted)">Declared Dispatch</td>
             {items.map((item) => (
               <td key={item.inventoryId} className="p-3 font-mono">
                 ~{item.estimatedDispatchHours}h
@@ -163,7 +163,7 @@ export function ComparisonMatrix({ items = [], onRemove }) {
             ))}
           </tr>
           <tr>
-            <td className="p-3 font-medium text-()">Straight-Line Distance</td>
+            <td className="p-3 font-medium text-(--ug-text-muted)">Straight-Line Distance</td>
             {items.map((item) => (
               <td key={item.inventoryId} className="p-3 font-mono">
                 {item.straightLineDistanceKm !== null ? `${item.straightLineDistanceKm} km` : 'N/A'}
@@ -171,7 +171,7 @@ export function ComparisonMatrix({ items = [], onRemove }) {
             ))}
           </tr>
           <tr>
-            <td className="p-3 font-medium text-()">Stock Confidence</td>
+            <td className="p-3 font-medium text-(--ug-text-muted)">Stock Confidence</td>
             {items.map((item) => (
               <td key={item.inventoryId} className="p-3">
                 {item.stockConfidence?.label || 'Unknown'} ({item.stockConfidence?.score ?? 0}/100)

@@ -163,7 +163,7 @@ export function ResourceSharingPage() {
           <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
             Industrial Resource Sharing Network
           </h1>
-          <p className="mt-1 text-sm text-()">
+          <p className="mt-1 text-sm text-(--ug-text-muted)">
             Share idle plant maintenance spares with peer factories under explicit return or
             cost-settlement terms. Separated from commercial supplier stock.
           </p>
@@ -199,38 +199,38 @@ export function ResourceSharingPage() {
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="font-mono text-xs font-bold text-()">
+                        <span className="font-mono text-xs font-bold text-(--ug-accent)">
                           {resItem.partNumber}
                         </span>
                         <h2 className="mt-1 font-display text-base font-bold">
                           {resItem.partName}
                         </h2>
-                        <div className="text-xs text-()">
+                        <div className="text-xs text-(--ug-text-muted)">
                           {resItem.manufacturer} • {resItem.warehouseName}
                         </div>
                       </div>
                       <Badge tone="info">SHARED</Badge>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 border-y border-() py-2 text-xs">
+                    <div className="grid grid-cols-2 gap-2 border-y border-(--ug-border) py-2 text-xs">
                       <div>
-                        <span className="text-()">Available:</span>{' '}
-                        <strong className="font-mono text-()">
+                        <span className="text-(--ug-text-muted)">Available:</span>{' '}
+                        <strong className="font-mono text-(--ug-success)">
                           {resItem.availableQuantity}
                         </strong>
                       </div>
                       <div>
-                        <span className="text-()">Ref Value:</span>{' '}
+                        <span className="text-(--ug-text-muted)">Ref Value:</span>{' '}
                         <strong className="font-mono">{formatINR(resItem.unitPrice)}</strong>
                       </div>
                     </div>
 
-                    <div className="border border-() bg-() p-2.5 text-xs space-y-1">
-                      <div className="font-mono text-[10px] uppercase text-()">
+                    <div className="border border-(--ug-border) bg-(--ug-bg) p-2.5 text-xs space-y-1">
+                      <div className="font-mono text-[10px] uppercase text-(--ug-text-muted)">
                         Sharing Conditions
                       </div>
                       <p>{resItem.sharingConditions?.terms || 'Standard peer-factory loan terms'}</p>
-                      <div className="font-mono text-[10px] text-()">
+                      <div className="font-mono text-[10px] text-(--ug-text-muted)">
                         {resItem.sharingConditions?.returnRequired ? 'Return Required' : 'Purchase/Settle'}{' '}
                         • {resItem.sharingConditions?.approvalRequired !== false ? 'Owner Approval' : 'Instant Reserve'}
                       </div>
@@ -297,14 +297,14 @@ export function ResourceSharingPage() {
         </form>
 
         {sessionTransfers.length > 0 && (
-          <div className="mt-4 space-y-2 border-t border-() pt-3 text-xs">
-            <div className="font-mono text-[11px] uppercase text-()">
+          <div className="mt-4 space-y-2 border-t border-(--ug-border) pt-3 text-xs">
+            <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
               Transfers Created This Session
             </div>
             {sessionTransfers.map((tr) => (
               <div
                 key={tr._id}
-                className="flex flex-wrap items-center justify-between gap-2 border border-() bg-() p-2.5 font-mono"
+                className="flex flex-wrap items-center justify-between gap-2 border border-(--ug-border) bg-(--ug-bg) p-2.5 font-mono"
               >
                 <span>
                   {tr.transferCode} • ID: {tr._id}
@@ -386,7 +386,7 @@ export function ResourceSharingPage() {
                 onChange={(e) =>
                   setNewResource({ ...newResource, returnRequired: e.target.checked })
                 }
-                className="accent-()"
+                className="accent-(--ug-accent)"
               />
               <span>Replacement return required</span>
             </label>
@@ -397,7 +397,7 @@ export function ResourceSharingPage() {
                 onChange={(e) =>
                   setNewResource({ ...newResource, approvalRequired: e.target.checked })
                 }
-                className="accent-()"
+                className="accent-(--ug-accent)"
               />
               <span>Require owner approval before reservation</span>
             </label>

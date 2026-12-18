@@ -221,7 +221,7 @@ export function EmergencyDetailPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/app/emergency"
-          className="inline-flex items-center gap-1.5 font-mono text-xs text-() hover:text-()"
+          className="inline-flex items-center gap-1.5 font-mono text-xs text-(--ug-text-muted) hover:text-(--ug-text)"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to SOS Board
@@ -245,7 +245,7 @@ export function EmergencyDetailPage() {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-()">
+                  <span className="font-mono text-xs font-bold text-(--ug-accent)">
                     {reqData.requestCode}
                   </span>
                   <Badge tone={reqData.urgency === 'CRITICAL' ? 'emergency' : 'warning'}>
@@ -254,9 +254,9 @@ export function EmergencyDetailPage() {
                   <Badge tone="info">{reqData.status}</Badge>
                 </div>
                 <h1 className="mt-2 font-display text-2xl font-bold">{reqData.title}</h1>
-                <p className="mt-1 text-sm text-()">
+                <p className="mt-1 text-sm text-(--ug-text-muted)">
                   {reqData.partName} {reqData.partNumber ? `(${reqData.partNumber})` : ''} • Required:{' '}
-                  <strong className="font-mono text-()">
+                  <strong className="font-mono text-(--ug-text)">
                     {reqData.requiredQuantity} unit(s)
                   </strong>{' '}
                   • Deadline: {formatDateTime(reqData.deliveryDeadline)}
@@ -306,7 +306,7 @@ export function EmergencyDetailPage() {
             </div>
 
             {/* State Machine Progress Bar */}
-            <div className="grid grid-cols-3 gap-2 border-t border-() pt-4 sm:grid-cols-6">
+            <div className="grid grid-cols-3 gap-2 border-t border-(--ug-border) pt-4 sm:grid-cols-6">
               {EMERGENCY_STATUS_ORDER.map((stepStatus) => {
                 const currentIdx = EMERGENCY_STATUS_ORDER.indexOf(reqData.status);
                 const stepIdx = EMERGENCY_STATUS_ORDER.indexOf(stepStatus);
@@ -317,10 +317,10 @@ export function EmergencyDetailPage() {
                     key={stepStatus}
                     className={`border px-2.5 py-2 font-mono text-[11px] ${
                       isCurrent
-                        ? 'border-() bg-() font-bold text-()'
+                        ? 'border-(--ug-accent) bg-(--ug-accent-soft) font-bold text-(--ug-accent)'
                         : isDone
-                          ? 'border-()/40 bg-() text-()'
-                          : 'border-() bg-() text-()'
+                          ? 'border-(--ug-success)/40 bg-(--ug-success-soft) text-(--ug-success)'
+                          : 'border-(--ug-border) bg-(--ug-surface-elevated) text-(--ug-text-muted)'
                     }`}
                   >
                     {stepStatus}
@@ -330,20 +330,20 @@ export function EmergencyDetailPage() {
             </div>
 
             {estimatedImpact && reqData.downtimeCostPerHour > 0 && (
-              <div className="grid gap-3 border-t border-() pt-4 sm:grid-cols-3 text-xs">
+              <div className="grid gap-3 border-t border-(--ug-border) pt-4 sm:grid-cols-3 text-xs">
                 <div>
-                  <span className="text-()">Downtime Rate:</span>{' '}
+                  <span className="text-(--ug-text-muted)">Downtime Rate:</span>{' '}
                   <strong className="font-mono">{formatINR(reqData.downtimeCostPerHour)}/hr</strong>
                 </div>
                 <div>
-                  <span className="text-()">Est. Time Saved:</span>{' '}
-                  <strong className="font-mono text-()">
+                  <span className="text-(--ug-text-muted)">Est. Time Saved:</span>{' '}
+                  <strong className="font-mono text-(--ug-success)">
                     {estimatedImpact.savedHours} hrs
                   </strong>
                 </div>
                 <div>
-                  <span className="text-()">Est. Loss Avoided (Heuristic):</span>{' '}
-                  <strong className="font-mono text-()">
+                  <span className="text-(--ug-text-muted)">Est. Loss Avoided (Heuristic):</span>{' '}
+                  <strong className="font-mono text-(--ug-accent)">
                     {formatINR(estimatedImpact.lossAvoided)}
                   </strong>
                 </div>
@@ -358,12 +358,12 @@ export function EmergencyDetailPage() {
                 <Card>
                   <CardHeader
                     title="Linked Atomic Reservation"
-                    action={<Lock className="h-4 w-4 text-()" />}
+                    action={<Lock className="h-4 w-4 text-(--ug-accent)" />}
                   />
                   <div className="mt-3 space-y-1 text-xs">
                     <div>
                       Code:{' '}
-                      <span className="font-mono font-bold text-()">
+                      <span className="font-mono font-bold text-(--ug-accent)">
                         {reqData.activeReservationId.reservationCode || reqData.activeReservationId}
                       </span>
                     </div>
@@ -373,7 +373,7 @@ export function EmergencyDetailPage() {
                       </div>
                     )}
                     {reqData.activeReservationId.expiresAt && (
-                      <div className="text-()">
+                      <div className="text-(--ug-text-muted)">
                         Hold expires: {formatDateTime(reqData.activeReservationId.expiresAt)}
                       </div>
                     )}
@@ -385,18 +385,18 @@ export function EmergencyDetailPage() {
                 <Card>
                   <CardHeader
                     title="Dispatch Telemetry"
-                    action={<Truck className="h-4 w-4 text-()" />}
+                    action={<Truck className="h-4 w-4 text-(--ug-accent)" />}
                   />
                   <div className="mt-3 space-y-1 text-xs">
                     <div>Carrier: {reqData.dispatchDetails.carrier || '—'}</div>
                     <div className="font-mono">
                       Tracking: {reqData.dispatchDetails.trackingReference || '—'}
                     </div>
-                    <div className="text-()">
+                    <div className="text-(--ug-text-muted)">
                       Dispatched: {formatDateTime(reqData.dispatchDetails.dispatchedAt)}
                     </div>
                     {reqData.dispatchDetails.deliveredAt && (
-                      <div className="text-()">
+                      <div className="text-(--ug-success)">
                         Delivered: {formatDateTime(reqData.dispatchDetails.deliveredAt)}
                       </div>
                     )}
@@ -424,7 +424,7 @@ export function EmergencyDetailPage() {
                 responses.map((resp) => (
                   <div
                     key={resp._id}
-                    className="flex flex-wrap items-center justify-between gap-4 border border-() bg-() p-4"
+                    className="flex flex-wrap items-center justify-between gap-4 border border-(--ug-border) bg-(--ug-surface-elevated) p-4"
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -444,21 +444,21 @@ export function EmergencyDetailPage() {
                         </Badge>
                         {resp.confirmedInStock && <Badge tone="success">STOCK CONFIRMED</Badge>}
                       </div>
-                      <div className="font-mono text-xs text-()">
+                      <div className="font-mono text-xs text-(--ug-text-muted)">
                         Available: {resp.availableQuantity} units • Dispatch: ~
                         {resp.estimatedDispatchHours}h
                       </div>
                       {resp.notes && (
-                        <p className="text-xs text-()">{resp.notes}</p>
+                        <p className="text-xs text-(--ug-text-muted)">{resp.notes}</p>
                       )}
                     </div>
 
                     <div className="flex items-center gap-4">
                       <div className="text-right font-mono">
-                        <div className="text-base font-bold text-()">
+                        <div className="text-base font-bold text-(--ug-accent)">
                           {formatINR(resp.quotedUnitPrice)} / unit
                         </div>
-                        <div className="text-[11px] text-()">
+                        <div className="text-[11px] text-(--ug-text-muted)">
                           Total: {formatINR(resp.quotedUnitPrice * reqData.requiredQuantity)}
                         </div>
                       </div>
@@ -476,7 +476,7 @@ export function EmergencyDetailPage() {
 
           {/* Supplier Submit Quotation Form */}
           {canSubmitQuote && (
-            <Card className="border-()/50">
+            <Card className="border-(--ug-accent)/50">
               <CardHeader
                 title="Submit Emergency Quotation"
                 subtitle="Link an inventory item to enable automatic atomic stock reservation on acceptance."
@@ -565,17 +565,17 @@ export function EmergencyDetailPage() {
               {(reqData.statusHistory || []).map((entry, idx) => (
                 <div
                   key={`${entry.to}-${idx}`}
-                  className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-() bg-() px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-(--ug-accent) bg-(--ug-surface-elevated) px-3 py-2"
                 >
                   <div>
                     <span className="font-mono font-bold">
                       {entry.from ? `${entry.from} → ${entry.to}` : entry.to}
                     </span>
                     {entry.reason && (
-                      <span className="ml-2 text-()">— {entry.reason}</span>
+                      <span className="ml-2 text-(--ug-text-muted)">— {entry.reason}</span>
                     )}
                   </div>
-                  <span className="font-mono text-[11px] text-()">
+                  <span className="font-mono text-[11px] text-(--ug-text-muted)">
                     {formatDateTime(entry.timestamp)}
                   </span>
                 </div>
@@ -594,9 +594,9 @@ export function EmergencyDetailPage() {
       >
         {acceptTarget && (
           <div className="space-y-4 text-sm">
-            <p className="text-()">
+            <p className="text-(--ug-text-muted)">
               Accept quotation from{' '}
-              <strong className="text-()">
+              <strong className="text-(--ug-text)">
                 {acceptTarget.supplierId?.displayName || 'Supplier'}
               </strong>{' '}
               at <strong className="font-mono">{formatINR(acceptTarget.quotedUnitPrice)}</strong>{' '}

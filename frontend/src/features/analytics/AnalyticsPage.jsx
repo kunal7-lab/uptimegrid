@@ -85,7 +85,7 @@ export function AnalyticsPage() {
           <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
             Recovery Analytics &amp; Downtime Impact
           </h1>
-          <p className="mt-1 text-sm text-()">
+          <p className="mt-1 text-sm text-(--ug-text-muted)">
             Aggregated directly from MongoDB inventory, emergency request, supplier response, and
             reservation collections.
           </p>
@@ -129,51 +129,51 @@ export function AnalyticsPage() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
-              <div className="font-mono text-[11px] uppercase text-()">
+              <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                 Available Inventory Units
               </div>
-              <div className="mt-1 font-mono text-2xl font-bold text-()">
+              <div className="mt-1 font-mono text-2xl font-bold text-(--ug-text)">
                 {overview?.inventory?.availableUnits ?? 0}
               </div>
-              <div className="mt-1 text-xs text-()">
+              <div className="mt-1 text-xs text-(--ug-text-muted)">
                 Across {overview?.inventory?.totalInventoryRecords ?? 0} listings (
                 {overview?.inventory?.lowStockCount ?? 0} low stock)
               </div>
             </Card>
             <Card>
-              <div className="font-mono text-[11px] uppercase text-()">
+              <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                 Emergency Requests
               </div>
-              <div className="mt-1 font-mono text-2xl font-bold text-()">
+              <div className="mt-1 font-mono text-2xl font-bold text-(--ug-accent)">
                 {overview?.emergencyRequests?.activeRequests ?? 0} Active
               </div>
-              <div className="mt-1 text-xs text-()">
+              <div className="mt-1 text-xs text-(--ug-text-muted)">
                 {overview?.emergencyRequests?.fulfilledRequests ?? 0} fulfilled •{' '}
                 {overview?.emergencyRequests?.cancelledRequests ?? 0} cancelled
               </div>
             </Card>
             <Card>
-              <div className="font-mono text-[11px] uppercase text-()">
+              <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                 Avg Supplier Response
               </div>
-              <div className="mt-1 font-mono text-2xl font-bold text-()">
+              <div className="mt-1 font-mono text-2xl font-bold text-(--ug-text)">
                 {overview?.emergencyRequests?.averageSupplierResponseMinutes !== null &&
                 overview?.emergencyRequests?.averageSupplierResponseMinutes !== undefined
                   ? `${overview.emergencyRequests.averageSupplierResponseMinutes}m`
                   : 'N/A'}
               </div>
-              <div className="mt-1 text-xs text-()">
+              <div className="mt-1 text-xs text-(--ug-text-muted)">
                 {overview?.emergencyRequests?.totalSupplierResponses ?? 0} total quotations
               </div>
             </Card>
             <Card>
-              <div className="font-mono text-[11px] uppercase text-()">
+              <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                 Est. Financial Loss Avoided
               </div>
-              <div className="mt-1 font-mono text-2xl font-bold text-()">
+              <div className="mt-1 font-mono text-2xl font-bold text-(--ug-success)">
                 {formatINR(downtimeData?.totals?.estimatedFinancialLossAvoided ?? 0)}
               </div>
-              <div className="mt-1 text-xs text-()">
+              <div className="mt-1 text-xs text-(--ug-text-muted)">
                 Estimate ({downtimeData?.totals?.estimatedTimeSavedHours ?? 0}h saved)
               </div>
             </Card>
@@ -248,7 +248,7 @@ export function AnalyticsPage() {
                 <EmptyState title="No supplier quotation history available yet" />
               ) : (
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-() bg-() font-mono uppercase text-()">
+                  <thead className="border-b border-(--ug-border) bg-(--ug-surface-elevated) font-mono uppercase text-(--ug-text-muted)">
                     <tr>
                       <th className="p-3">Supplier</th>
                       <th className="p-3">Verification</th>
@@ -258,7 +258,7 @@ export function AnalyticsPage() {
                       <th className="p-3">Avg Dispatch</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-()">
+                  <tbody className="divide-y divide-(--ug-border)">
                     {suppliersData.supplierPerformance.map((row) => (
                       <tr key={row.supplierOrgId}>
                         <td className="p-3 font-semibold">{row.displayName || 'Organization'}</td>

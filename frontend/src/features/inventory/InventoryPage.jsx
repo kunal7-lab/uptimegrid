@@ -288,7 +288,7 @@ export function InventoryPage() {
           <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
             Inventory Management &amp; CSV Import
           </h1>
-          <p className="mt-1 text-sm text-()">
+          <p className="mt-1 text-sm text-(--ug-text-muted)">
             Manage stock quantities, confirm live bin availability, track reserved units, and
             bulk-import industrial CSV feeds.
           </p>
@@ -348,23 +348,23 @@ export function InventoryPage() {
           <option value="lastStockConfirmedAt">Last Confirmed</option>
         </Select>
         <div className="flex items-end">
-          <label className="inline-flex h-10 w-full items-center gap-2 border border-() bg-() px-3 text-xs cursor-pointer">
+          <label className="inline-flex h-10 w-full items-center gap-2 border border-(--ug-border) bg-(--ug-surface-elevated) px-3 text-xs cursor-pointer">
             <input
               type="checkbox"
               checked={filters.lowStockOnly}
               onChange={(e) => setFilters({ ...filters, lowStockOnly: e.target.checked, page: 1 })}
-              className="accent-()"
+              className="accent-(--ug-accent)"
             />
             <span>Low Stock Only</span>
           </label>
         </div>
         <div className="flex items-end">
-          <label className="inline-flex h-10 w-full items-center gap-2 border border-() bg-() px-3 text-xs cursor-pointer">
+          <label className="inline-flex h-10 w-full items-center gap-2 border border-(--ug-border) bg-(--ug-surface-elevated) px-3 text-xs cursor-pointer">
             <input
               type="checkbox"
               checked={filters.availableOnly}
               onChange={(e) => setFilters({ ...filters, availableOnly: e.target.checked, page: 1 })}
-              className="accent-()"
+              className="accent-(--ug-accent)"
             />
             <span>Available Only</span>
           </label>
@@ -384,9 +384,9 @@ export function InventoryPage() {
         />
       ) : (
         <>
-          <div className="overflow-x-auto border border-() bg-()">
+          <div className="overflow-x-auto border border-(--ug-border) bg-(--ug-surface)">
             <table className="w-full min-w-230 text-left text-xs">
-              <thead className="border-b border-() bg-() font-mono uppercase text-()">
+              <thead className="border-b border-(--ug-border) bg-(--ug-surface-elevated) font-mono uppercase text-(--ug-text-muted)">
                 <tr>
                   <th className="p-3">Part</th>
                   <th className="p-3">Condition</th>
@@ -397,15 +397,15 @@ export function InventoryPage() {
                   <th className="p-3">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-()">
+              <tbody className="divide-y divide-(--ug-border)">
                 {items.map((item) => (
-                  <tr key={item._id} className="hover:bg-()/40">
+                  <tr key={item._id} className="hover:bg-(--ug-surface-elevated)/40">
                     <td className="p-3">
-                      <div className="font-mono font-bold text-()">
+                      <div className="font-mono font-bold text-(--ug-accent)">
                         {item.partNumber}
                       </div>
-                      <div className="font-medium text-()">{item.partName}</div>
-                      <div className="text-[11px] text-()">
+                      <div className="font-medium text-(--ug-text)">{item.partName}</div>
+                      <div className="text-[11px] text-(--ug-text-muted)">
                         {item.manufacturer} • {item.category}
                       </div>
                     </td>
@@ -414,7 +414,7 @@ export function InventoryPage() {
                       <div className="flex items-center gap-2">
                         <span>
                           {item.quantity} / {item.reservedQuantity} /{' '}
-                          <strong className="text-()">
+                          <strong className="text-(--ug-success)">
                             {item.availableQuantity}
                           </strong>
                         </span>
@@ -437,7 +437,7 @@ export function InventoryPage() {
                           onClick={() => handleConfirmStock(item)}
                           title="Confirm live physical stock"
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5 text-()" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-(--ug-success)" />
                           Confirm
                         </Button>
                         <Button
@@ -455,7 +455,7 @@ export function InventoryPage() {
                           disabled={item.reservedQuantity > 0}
                           onClick={() => setDeleteTarget(item)}
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-()" />
+                          <Trash2 className="h-3.5 w-3.5 text-(--ug-emergency)" />
                         </Button>
                       </div>
                     </td>
@@ -611,7 +611,7 @@ export function InventoryPage() {
               type="checkbox"
               checked={editForm.isAvailable}
               onChange={(e) => setEditForm({ ...editForm, isAvailable: e.target.checked })}
-              className="accent-()"
+              className="accent-(--ug-accent)"
             />
             <span>Available for discovery &amp; reservations</span>
           </label>
@@ -633,7 +633,7 @@ export function InventoryPage() {
         title="Deactivate Inventory Record"
       >
         <div className="space-y-4 text-sm">
-          <p className="text-()">
+          <p className="text-(--ug-text-muted)">
             Deactivate <strong className="font-mono">{deleteTarget?.partNumber}</strong>? It will no
             longer appear in search results.
           </p>
@@ -657,7 +657,7 @@ export function InventoryPage() {
         maxWidth="max-w-3xl"
       >
         <form onSubmit={handleImportCsv} className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border border-() bg-() p-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border border-(--ug-border) bg-(--ug-surface-elevated) p-3 text-xs">
             <span>Need the exact column format?</span>
             <Button size="sm" variant="outline" onClick={handleDownloadSampleCsv}>
               <Download className="h-3.5 w-3.5" />
@@ -669,7 +669,7 @@ export function InventoryPage() {
             <div>
               <label
                 htmlFor="csv-upload-input"
-                className="block text-xs font-medium uppercase tracking-wider text-()"
+                className="block text-xs font-medium uppercase tracking-wider text-(--ug-text-muted)"
               >
                 Select CSV File
               </label>
@@ -678,7 +678,7 @@ export function InventoryPage() {
                 type="file"
                 accept=".csv,text/csv"
                 onChange={handleCsvFileSelect}
-                className="mt-1.5 w-full border border-() bg-() p-2 text-xs"
+                className="mt-1.5 w-full border border-(--ug-border) bg-(--ug-surface-elevated) p-2 text-xs"
               />
             </div>
 
@@ -694,12 +694,12 @@ export function InventoryPage() {
           </div>
 
           {csvPreviewRows.length > 0 && (
-            <div className="overflow-x-auto border border-()">
-              <div className="bg-() px-3 py-1.5 font-mono text-[10px] uppercase text-()">
+            <div className="overflow-x-auto border border-(--ug-border)">
+              <div className="bg-(--ug-surface-elevated) px-3 py-1.5 font-mono text-[10px] uppercase text-(--ug-text-muted)">
                 Client Preview (First {csvPreviewRows.length} rows)
               </div>
               <table className="w-full text-left text-[11px] font-mono">
-                <thead className="border-b border-()">
+                <thead className="border-b border-(--ug-border)">
                   <tr>
                     {Object.keys(csvPreviewRows[0])
                       .slice(0, 6)
@@ -710,7 +710,7 @@ export function InventoryPage() {
                       ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-()">
+                <tbody className="divide-y divide-(--ug-border)">
                   {csvPreviewRows.map((row, idx) => (
                     <tr key={idx}>
                       {Object.values(row)
@@ -728,30 +728,30 @@ export function InventoryPage() {
           )}
 
           {importResult && (
-            <Card className="bg-() space-y-3">
+            <Card className="bg-(--ug-surface-elevated) space-y-3">
               <CardHeader title="Import Summary" />
               <div className="grid grid-cols-4 gap-2 text-center font-mono text-xs">
-                <div className="border border-() p-2">
-                  <div className="text-[10px] text-()">Total</div>
+                <div className="border border-(--ug-border) p-2">
+                  <div className="text-[10px] text-(--ug-text-muted)">Total</div>
                   <div className="text-base font-bold">{importResult.summary.totalRows}</div>
                 </div>
-                <div className="border border-()/40 p-2">
-                  <div className="text-[10px] text-()">Inserted</div>
+                <div className="border border-(--ug-success)/40 p-2">
+                  <div className="text-[10px] text-(--ug-success)">Inserted</div>
                   <div className="text-base font-bold">{importResult.summary.insertedCount}</div>
                 </div>
-                <div className="border border-()/40 p-2">
-                  <div className="text-[10px] text-()">Updated</div>
+                <div className="border border-(--ug-accent)/40 p-2">
+                  <div className="text-[10px] text-(--ug-accent)">Updated</div>
                   <div className="text-base font-bold">{importResult.summary.updatedCount}</div>
                 </div>
-                <div className="border border-()/40 p-2">
-                  <div className="text-[10px] text-()">Rejected</div>
+                <div className="border border-(--ug-emergency)/40 p-2">
+                  <div className="text-[10px] text-(--ug-emergency)">Rejected</div>
                   <div className="text-base font-bold">{importResult.summary.rejectedCount}</div>
                 </div>
               </div>
 
               {importResult.rejectedRows?.length > 0 && (
-                <div className="max-h-44 overflow-y-auto border border-()/40 bg-() p-3 text-xs space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-mono font-bold text-()">
+                <div className="max-h-44 overflow-y-auto border border-(--ug-emergency)/40 bg-(--ug-emergency-soft) p-3 text-xs space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-mono font-bold text-(--ug-emergency)">
                     <AlertTriangle className="h-3.5 w-3.5" />
                     Rejected Rows Report
                   </div>

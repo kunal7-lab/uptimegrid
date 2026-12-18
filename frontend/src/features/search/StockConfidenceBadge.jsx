@@ -10,17 +10,17 @@ export function StockConfidenceBadge({
   const label = stockConfidence?.label || 'Unknown availability';
   const score = stockConfidence?.score;
 
-  let toneClasses = 'border-() bg-() text-()';
+  let toneClasses = 'border-(--ug-border) bg-(--ug-surface-elevated) text-(--ug-text-muted)';
   let Icon = HelpCircle;
 
   if (label === STOCK_CONFIDENCE_LABELS.RECENTLY_CONFIRMED) {
-    toneClasses = 'border-()/40 bg-() text-()';
+    toneClasses = 'border-(--ug-success)/40 bg-(--ug-success-soft) text-(--ug-success)';
     Icon = CheckCircle2;
   } else if (label === STOCK_CONFIDENCE_LABELS.CONFIRMATION_RECOMMENDED) {
-    toneClasses = 'border-()/40 bg-() text-()';
+    toneClasses = 'border-(--ug-warning)/40 bg-(--ug-warning-soft) text-(--ug-warning)';
     Icon = Clock;
   } else if (label === STOCK_CONFIDENCE_LABELS.STALE_INVENTORY) {
-    toneClasses = 'border-()/40 bg-() text-()';
+    toneClasses = 'border-(--ug-emergency)/40 bg-(--ug-emergency-soft) text-(--ug-emergency)';
     Icon = AlertTriangle;
   }
 
@@ -41,10 +41,10 @@ export function StockConfidenceBadge({
       </span>
 
       {showDetails && (
-        <div className="text-[11px] text-() space-y-0.5">
+        <div className="text-[11px] text-(--ug-text-muted) space-y-0.5">
           <div>
             Last confirmed:{' '}
-            <span className="font-mono text-()">
+            <span className="font-mono text-(--ug-text)">
               {confirmedTimestamp ? `${formatRelativeTime(confirmedTimestamp)} (${formatDateTime(confirmedTimestamp)})` : 'Not recorded'}
             </span>
           </div>

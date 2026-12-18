@@ -30,20 +30,20 @@ export function ExplodedBearingVisual() {
   return (
     <div
       ref={containerRef}
-      className="relative flex flex-col items-center justify-center border border-() bg-()/90 p-4 sm:p-6 ug-blueprint-grid overflow-hidden"
+      className="relative flex flex-col items-center justify-center border border-(--ug-border) bg-(--ug-surface)/90 p-4 sm:p-6 ug-blueprint-grid overflow-hidden"
     >
       {/* Top Blueprint Telemetry Header */}
-      <div className="mb-3 flex w-full items-center justify-between gap-2 border-b border-() pb-2.5">
+      <div className="mb-3 flex w-full items-center justify-between gap-2 border-b border-(--ug-border) pb-2.5">
         <div className="flex items-center gap-2">
-          <span className="h-2 w-2 bg-()" aria-hidden="true" />
-          <span className="font-mono text-[11px] uppercase tracking-widest text-()">
+          <span className="h-2 w-2 bg-(--ug-accent)" aria-hidden="true" />
+          <span className="font-mono text-[11px] uppercase tracking-widest text-(--ug-text-muted)">
             ASSEMBLY // SKF-6205-2Z
           </span>
         </div>
         <button
           type="button"
           onClick={() => setManualExploded((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 border border-() bg-() px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-() transition-colors hover:border-() hover:text-()"
+          className="inline-flex items-center gap-1.5 border border-(--ug-border) bg-(--ug-surface-elevated) px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-(--ug-text) transition-colors hover:border-(--ug-accent) hover:text-(--ug-accent)"
         >
           <Layers className="h-3.5 w-3.5" aria-hidden="true" />
           {manualExploded ? 'Assemble' : 'Explode'}
@@ -260,22 +260,22 @@ export function ExplodedBearingVisual() {
       </motion.div>
 
       {/* Blueprint Callout Specs */}
-      <div className="mt-2 grid w-full grid-cols-2 gap-2 border-t border-() pt-3 sm:grid-cols-4">
-        <div className="border border-() bg-() px-2.5 py-2">
-          <div className="font-mono text-[10px] uppercase text-()">Bore (d)</div>
-          <div className="font-mono text-xs font-semibold text-()">25 mm</div>
+      <div className="mt-2 grid w-full grid-cols-2 gap-2 border-t border-(--ug-border) pt-3 sm:grid-cols-4">
+        <div className="border border-(--ug-border) bg-(--ug-bg) px-2.5 py-2">
+          <div className="font-mono text-[10px] uppercase text-(--ug-text-muted)">Bore (d)</div>
+          <div className="font-mono text-xs font-semibold text-(--ug-text)">25 mm</div>
         </div>
-        <div className="border border-() bg-() px-2.5 py-2">
-          <div className="font-mono text-[10px] uppercase text-()">Outer (D)</div>
-          <div className="font-mono text-xs font-semibold text-()">52 mm</div>
+        <div className="border border-(--ug-border) bg-(--ug-bg) px-2.5 py-2">
+          <div className="font-mono text-[10px] uppercase text-(--ug-text-muted)">Outer (D)</div>
+          <div className="font-mono text-xs font-semibold text-(--ug-text)">52 mm</div>
         </div>
-        <div className="border border-() bg-() px-2.5 py-2">
-          <div className="font-mono text-[10px] uppercase text-()">Width (B)</div>
-          <div className="font-mono text-xs font-semibold text-()">15 mm</div>
+        <div className="border border-(--ug-border) bg-(--ug-bg) px-2.5 py-2">
+          <div className="font-mono text-[10px] uppercase text-(--ug-text-muted)">Width (B)</div>
+          <div className="font-mono text-xs font-semibold text-(--ug-text)">15 mm</div>
         </div>
-        <div className="border border-() bg-() px-2.5 py-2">
-          <div className="font-mono text-[10px] uppercase text-()">Seal Type</div>
-          <div className="flex items-center gap-1 font-mono text-xs font-semibold text-()">
+        <div className="border border-(--ug-border) bg-(--ug-bg) px-2.5 py-2">
+          <div className="font-mono text-[10px] uppercase text-(--ug-text-muted)">Seal Type</div>
+          <div className="flex items-center gap-1 font-mono text-xs font-semibold text-(--ug-accent)">
             <RotateCw className="h-3 w-3" aria-hidden="true" />
             2Z Shield
           </div>

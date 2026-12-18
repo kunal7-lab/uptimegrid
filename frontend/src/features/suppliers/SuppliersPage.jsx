@@ -83,19 +83,19 @@ export function SuppliersPage({ inWorkspace = false }) {
           <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
             Industrial Supplier Directory &amp; Geographic Map
           </h1>
-          <p className="mt-1 text-sm text-()">
+          <p className="mt-1 text-sm text-(--ug-text-muted)">
             Filter participating depots by manufacturer, category, verification status, and
             Haversine proximity.
           </p>
         </div>
 
-        <div className="inline-flex border border-() bg-()">
+        <div className="inline-flex border border-(--ug-border) bg-(--ug-surface)">
           <button
             type="button"
             onClick={() => setShowMap(true)}
             aria-pressed={showMap}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium cursor-pointer ${
-              showMap ? 'bg-() text-()' : ''
+              showMap ? 'bg-(--ug-accent) text-(--ug-accent-ink)' : ''
             }`}
           >
             <MapIcon className="h-3.5 w-3.5" />
@@ -106,7 +106,7 @@ export function SuppliersPage({ inWorkspace = false }) {
             onClick={() => setShowMap(false)}
             aria-pressed={!showMap}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium cursor-pointer ${
-              !showMap ? 'bg-() text-()' : ''
+              !showMap ? 'bg-(--ug-accent) text-(--ug-accent-ink)' : ''
             }`}
           >
             <List className="h-3.5 w-3.5" />
@@ -163,12 +163,12 @@ export function SuppliersPage({ inWorkspace = false }) {
           onChange={(e) => setFilters({ ...filters, radiusKm: e.target.value, page: 1 })}
         />
         <div className="flex items-end">
-          <label className="inline-flex h-10 items-center gap-2 border border-() bg-() px-3 text-xs cursor-pointer w-full">
+          <label className="inline-flex h-10 items-center gap-2 border border-(--ug-border) bg-(--ug-bg) px-3 text-xs cursor-pointer w-full">
             <input
               type="checkbox"
               checked={filters.useGeo}
               onChange={(e) => setFilters({ ...filters, useGeo: e.target.checked, page: 1 })}
-              className="accent-()"
+              className="accent-(--ug-accent)"
             />
             <span>Geo Filter (Nagpur)</span>
           </label>
@@ -204,8 +204,8 @@ export function SuppliersPage({ inWorkspace = false }) {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h2 className="font-display text-base font-bold">{sup.displayName}</h2>
-                      <div className="mt-1 flex items-center gap-1.5 text-xs text-()">
-                        <MapPin className="h-3.5 w-3.5 text-()" />
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-(--ug-text-muted)">
+                        <MapPin className="h-3.5 w-3.5 text-(--ug-accent)" />
                         <span>
                           {sup.address?.industrialZone || sup.address?.city}, {sup.address?.state}
                         </span>
@@ -217,7 +217,7 @@ export function SuppliersPage({ inWorkspace = false }) {
                   </div>
 
                   {sup.description && (
-                    <p className="text-xs text-() line-clamp-2">
+                    <p className="text-xs text-(--ug-text-muted) line-clamp-2">
                       {sup.description}
                     </p>
                   )}
@@ -230,13 +230,13 @@ export function SuppliersPage({ inWorkspace = false }) {
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 border-t border-() pt-2.5 font-mono text-[11px]">
+                  <div className="grid grid-cols-2 gap-2 border-t border-(--ug-border) pt-2.5 font-mono text-[11px]">
                     <div className="flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5 text-()" />
+                      <Clock className="h-3.5 w-3.5 text-(--ug-accent)" />
                       <span>~{sup.averageDispatchHours}h dispatch</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <ShieldCheck className="h-3.5 w-3.5 text-()" />
+                      <ShieldCheck className="h-3.5 w-3.5 text-(--ug-success)" />
                       <span>
                         {sup.straightLineDistanceKm !== undefined &&
                         sup.straightLineDistanceKm !== null
@@ -247,8 +247,8 @@ export function SuppliersPage({ inWorkspace = false }) {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-() pt-3">
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-()">
+                <div className="flex items-center justify-between border-t border-(--ug-border) pt-3">
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-(--ug-text-muted)">
                     <Phone className="h-3 w-3" />
                     {sup.contactPhone}
                   </span>
@@ -273,7 +273,7 @@ export function SuppliersPage({ inWorkspace = false }) {
   if (inWorkspace) return inner;
 
   return (
-    <div className="min-h-screen bg-() text-()">
+    <div className="min-h-screen bg-(--ug-bg) text-(--ug-text)">
       <PublicNavbar />
       <main className="px-4 py-8 sm:px-6">{inner}</main>
     </div>

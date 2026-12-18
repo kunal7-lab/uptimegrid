@@ -9,11 +9,11 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center border border-()/40 bg-() px-6 py-10 text-center"
+      className="flex flex-col items-center justify-center border border-(--ug-emergency)/40 bg-(--ug-emergency-soft) px-6 py-10 text-center"
     >
-      <AlertTriangle className="mb-3 h-8 w-8 text-()" aria-hidden="true" />
-      <h3 className="font-display text-base font-semibold text-()">{title}</h3>
-      <p className="mt-1 max-w-md text-sm text-()">{message}</p>
+      <AlertTriangle className="mb-3 h-8 w-8 text-(--ug-emergency)" aria-hidden="true" />
+      <h3 className="font-display text-base font-semibold text-(--ug-text)">{title}</h3>
+      <p className="mt-1 max-w-md text-sm text-(--ug-text-muted)">{message}</p>
       {onRetry && (
         <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />

@@ -61,7 +61,7 @@ export function AdminDashboardPage() {
         <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
           Administrator Operations &amp; Supplier Verification
         </h1>
-        <p className="mt-1 text-sm text-()">
+        <p className="mt-1 text-sm text-(--ug-text-muted)">
           Verify supplier profiles, monitor platform-wide database metrics, and inspect system
           readiness.
         </p>
@@ -75,36 +75,36 @@ export function AdminDashboardPage() {
         <>
           <div className="grid gap-4 sm:grid-cols-3">
             <Card>
-              <div className="font-mono text-[11px] uppercase text-()">
+              <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                 Platform Readiness
               </div>
-              <div className="mt-1 font-mono text-xl font-bold text-()">
+              <div className="mt-1 font-mono text-xl font-bold text-(--ug-success)">
                 {readyState?.status || 'Unknown'}
               </div>
-              <div className="mt-1 text-xs text-()">
+              <div className="mt-1 text-xs text-(--ug-text-muted)">
                 DB: {readyState?.database?.state || 'N/A'} • AI:{' '}
                 {readyState?.aiConfigured ? 'Gemini Configured' : 'Fallback Mode'}
               </div>
             </Card>
             <Card>
-              <div className="font-mono text-[11px] uppercase text-()">
+              <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                 Platform Inventory Records
               </div>
               <div className="mt-1 font-mono text-2xl font-bold">
                 {overview?.inventory?.totalInventoryRecords ?? 0}
               </div>
-              <div className="mt-1 text-xs text-()">
+              <div className="mt-1 text-xs text-(--ug-text-muted)">
                 {overview?.inventory?.availableUnits ?? 0} available units
               </div>
             </Card>
             <Card>
-              <div className="font-mono text-[11px] uppercase text-()">
+              <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                 Platform Emergency Requests
               </div>
-              <div className="mt-1 font-mono text-2xl font-bold text-()">
+              <div className="mt-1 font-mono text-2xl font-bold text-(--ug-accent)">
                 {overview?.emergencyRequests?.totalRequests ?? 0}
               </div>
-              <div className="mt-1 text-xs text-()">
+              <div className="mt-1 text-xs text-(--ug-text-muted)">
                 {overview?.emergencyRequests?.activeRequests ?? 0} active
               </div>
             </Card>
@@ -122,7 +122,7 @@ export function AdminDashboardPage() {
                 suppliers.map((sup) => (
                   <div
                     key={sup._id}
-                    className="flex flex-wrap items-center justify-between gap-4 border border-() bg-() p-4 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-4 border border-(--ug-border) bg-(--ug-bg) p-4 text-xs"
                   >
                     <div>
                       <div className="flex items-center gap-2">
@@ -139,7 +139,7 @@ export function AdminDashboardPage() {
                           {sup.verificationStatus}
                         </Badge>
                       </div>
-                      <div className="mt-1 text-()">
+                      <div className="mt-1 text-(--ug-text-muted)">
                         {sup.address?.industrialZone || sup.address?.city} • {sup.contactEmail}
                       </div>
                     </div>
@@ -177,12 +177,12 @@ export function AdminDashboardPage() {
           </Card>
 
           {/* Honest documentation of unavailable admin backend endpoints */}
-          <Card className="border-dashed border-()">
+          <Card className="border-dashed border-(--ug-border-strong)">
             <CardHeader
               title="Additional Administrative Endpoints Not Yet Exposed by Backend"
-              action={<ShieldAlert className="h-4 w-4 text-()" />}
+              action={<ShieldAlert className="h-4 w-4 text-(--ug-warning)" />}
             />
-            <p className="mt-3 text-xs leading-relaxed text-()">
+            <p className="mt-3 text-xs leading-relaxed text-(--ug-text-muted)">
               Per backend API inspection, dedicated platform-wide user directory (
               <code className="font-mono">GET /api/admin/users</code>), organization directory (
               <code className="font-mono">GET /api/admin/organizations</code>), and audit-log

@@ -135,7 +135,7 @@ export function SettingsPage() {
           <CardHeader
             title="Operator Profile"
             subtitle={`Role: ${ROLE_LABELS[user?.role] || user?.role}`}
-            action={<User className="h-4 w-4 text-()" />}
+            action={<User className="h-4 w-4 text-(--ug-accent)" />}
           />
           <form onSubmit={handleSaveProfile} className="mt-4 space-y-4">
             <Input
@@ -164,7 +164,7 @@ export function SettingsPage() {
           <CardHeader
             title="Security & Password"
             subtitle="Changing password revokes all active refresh sessions."
-            action={<KeyRound className="h-4 w-4 text-()" />}
+            action={<KeyRound className="h-4 w-4 text-(--ug-accent)" />}
           />
           <form onSubmit={handleChangePassword} className="mt-4 space-y-4">
             <Input
@@ -198,7 +198,7 @@ export function SettingsPage() {
           <CardHeader
             title="Organization Record"
             subtitle={org ? `Status: ${org.verificationStatus}` : 'No linked organization'}
-            action={<Building2 className="h-4 w-4 text-()" />}
+            action={<Building2 className="h-4 w-4 text-(--ug-accent)" />}
           />
           {org ? (
             <form onSubmit={handleSaveOrg} className="mt-4 space-y-4">
@@ -234,11 +234,11 @@ export function SettingsPage() {
           <CardHeader
             title="Display & Theme Preference"
             subtitle="Choose Dark, Light, or follow OS system preference."
-            action={<Palette className="h-4 w-4 text-()" />}
+            action={<Palette className="h-4 w-4 text-(--ug-accent)" />}
           />
           <div className="mt-5 space-y-3">
             <ThemeToggle showModeOptions />
-            <p className="text-xs text-()">
+            <p className="text-xs text-(--ug-text-muted)">
               Dark mode (`#080A0C`) is optimized for high-contrast control room visibility.
             </p>
           </div>

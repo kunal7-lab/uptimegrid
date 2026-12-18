@@ -11,7 +11,7 @@ Phase 10 — Final Delivery, Documentation & Verification (Completed)
 - **Phase 5 — Emergency Procurement**: `EmergencyListPage`, `CreateEmergencyPage` (AI pre-fill + idempotency key), `EmergencyDetailPage` (state machine timeline, supplier quotation submission, atomic acceptance + reservation, dispatch/delivery/cancellation modals), `ReservationsPage` (live countdown + release/fulfill), `ResourceSharingPage` (surplus listing + transfer requests + owner decision panel).
 - **Phase 6 — Role Dashboards**: `RoleDashboardPage` tailored for `MAINTENANCE_ENGINEER`, `SUPPLIER`, `WAREHOUSE_MANAGER`, and `ADMINISTRATOR`; `AdminDashboardPage` (supplier verification, platform analytics, readiness monitoring, explicit notice for unexposed admin user/audit endpoints).
 - **Phase 7 — Inventory & Analytics**: `InventoryPage` (CRUD, atomic quantity validation, live stock confirmation, Papa Parse CSV preview + `/inventory/import` summary/rejected rows), `AnalyticsPage` (date filters, Recharts category & downtime charts, supplier performance table, `DowntimeCalculatorWidget`).
-- **Phase 8–10 — Real-Time, QA & Docs**: `AppLifecycle` Socket.IO room subscriptions + REST reconnect sync, `NotificationCenter` & `NotificationsPage`, Vitest + RTL suite, ESLint clean pass, Vite production build (`dist/`), `DESIGN.md`, `FRONTEND_ARCHITECTURE.md`, `API_INTEGRATION.md`.
+- **Phase 8–10 — Real-Time, QA & Docs**: `AppLifecycle` Socket.IO room subscriptions + REST reconnect sync, `NotificationCenter` & `NotificationsPage`, Vitest + RTL suite, ESLint clean pass (zero `eslint-disable` suppressions), Tailwind CSS v4.3.5 canonical class syntax (`(--ug-*)`) across all `src/` components, Playwright + Edge responsive & runtime verification, Vite production build (`dist/`), `DESIGN.md`, `FRONTEND_ARCHITECTURE.md`, `API_INTEGRATION.md`.
 
 ## Implemented Routes
 - Public: `/`, `/search`, `/parts/:id`, `/suppliers`, `/suppliers/:id`, `/login`, `/register`, `/unauthorized`
@@ -25,12 +25,14 @@ Phase 10 — Final Delivery, Documentation & Verification (Completed)
 - `GET /api/admin/users`, `GET /api/admin/organizations`, `GET /api/admin/audit-logs`
 
 ## Test Results
+- Tailwind v4 Canonical Check (`tailwindcss@4.3.5` design system verification across `src/`, `tests/`, `index.html`): **0 canonical suggestions, 0 `[var(--ug-*)]` tokens, 0 `eslint-disable` comments**.
 - `npm test` (Vitest + React Testing Library): **7 test files passed, 13/13 tests passed** (`theme`, `landing`, `auth`, `search`, `emergency`, `inventory-reservations`, `notifications-dashboard`).
 - `npm run lint` (ESLint): **0 errors, 0 warnings**.
-- `npm run build` (Vite 8): **Succeeded in 4.73s** (with Rolldown chunk splitting; 0 warnings).
+- `npm run build` (Vite 8.4.4): **Succeeded in 2.31s** (with Rolldown chunk splitting; 0 warnings).
+- Playwright (`playwright-core` + Microsoft Edge headless against `vite preview`): Verified `/`, `/search`, `/suppliers`, `/login`, `/register` at `360px`, `768px`, `1024px`, `1440px` (**0 horizontal overflow failures**, **0 React/JS page errors**, **0 console errors** aside from expected backend unavailability when standalone API server is not started; dark/light theme cycle and `ExplodedBearingVisual` Assemble/Explode toggle verified). Note: live backend + Socket.IO end-to-end network verification was not run here because standalone backend/MongoDB (`http://127.0.0.1:5000/api/health`) was not active.
 
 ## Latest Successful Git Commit
-- Local commits on `feature/frontend` verified and ready for manual push.
+- `fix(frontend): resolve Tailwind CSS canonical class warnings` on `feature/frontend` (local commit only; not pushed).
 
 ## Latest Verified GitHub Push
 - `92213d0` on `origin/feature/frontend` (later commits held locally per user review instruction)

@@ -26,7 +26,7 @@ export function SupplierMap({ suppliers = [], centerCoords, heightClass = 'h-105
   );
 
   return (
-    <div className={`relative w-full border border-() bg-() ${heightClass}`}>
+    <div className={`relative w-full border border-(--ug-border) bg-(--ug-surface) ${heightClass}`}>
       <MapContainer
         center={[centerLat, centerLng]}
         zoom={11}
@@ -71,7 +71,7 @@ export function SupplierMap({ suppliers = [], centerCoords, heightClass = 'h-105
           );
         })}
       </MapContainer>
-      <div className="border-t border-() bg-() px-3 py-1.5 font-mono text-[10px] text-()">
+      <div className="border-t border-(--ug-border) bg-(--ug-surface) px-3 py-1.5 font-mono text-[10px] text-(--ug-text-muted)">
         Markers show GeoJSON coordinates. Distances are straight-line Haversine kilometers (not road travel time).
       </div>
     </div>

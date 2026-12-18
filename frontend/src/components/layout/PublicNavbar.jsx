@@ -37,7 +37,7 @@ export function PublicNavbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-() bg-()/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-(--ug-border) bg-(--ug-bg)/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link to="/" aria-label="UPTIMEGRID Home">
           <BrandLogo />
@@ -51,7 +51,7 @@ export function PublicNavbar() {
                 key={item.to}
                 type="button"
                 onClick={() => handleNavClick(item.to)}
-                className="text-sm font-medium text-() transition-colors hover:text-() cursor-pointer"
+                className="text-sm font-medium text-(--ug-text-muted) transition-colors hover:text-(--ug-accent) cursor-pointer"
               >
                 {item.label}
               </button>
@@ -59,10 +59,10 @@ export function PublicNavbar() {
               <Link
                 key={item.to}
                 to={item.to}
-                className={`text-sm font-medium transition-colors hover:text-() ${
+                className={`text-sm font-medium transition-colors hover:text-(--ug-accent) ${
                   location.pathname === item.to
-                    ? 'text-()'
-                    : 'text-()'
+                    ? 'text-(--ug-accent)'
+                    : 'text-(--ug-text-muted)'
                 }`}
               >
                 {item.label}
@@ -110,7 +110,7 @@ export function PublicNavbar() {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="inline-flex h-9 w-9 items-center justify-center border border-() bg-() text-()"
+            className="inline-flex h-9 w-9 items-center justify-center border border-(--ug-border) bg-(--ug-surface) text-(--ug-text)"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -119,7 +119,7 @@ export function PublicNavbar() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="border-t border-() bg-() px-4 py-4 md:hidden">
+        <div className="border-t border-(--ug-border) bg-(--ug-surface) px-4 py-4 md:hidden">
           <nav className="flex flex-col gap-3" aria-label="Mobile navigation">
             {NAV_LINKS.map((item) =>
               item.to.startsWith('/#') ? (
@@ -127,7 +127,7 @@ export function PublicNavbar() {
                   key={item.to}
                   type="button"
                   onClick={() => handleNavClick(item.to)}
-                  className="py-1.5 text-left text-sm font-medium text-() hover:text-()"
+                  className="py-1.5 text-left text-sm font-medium text-(--ug-text) hover:text-(--ug-accent)"
                 >
                   {item.label}
                 </button>
@@ -135,13 +135,13 @@ export function PublicNavbar() {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className="py-1.5 text-sm font-medium text-() hover:text-()"
+                  className="py-1.5 text-sm font-medium text-(--ug-text) hover:text-(--ug-accent)"
                 >
                   {item.label}
                 </Link>
               )
             )}
-            <div className="mt-2 flex flex-col gap-2 border-t border-() pt-3">
+            <div className="mt-2 flex flex-col gap-2 border-t border-(--ug-border) pt-3">
               {isAuthenticated ? (
                 <Link to="/app">
                   <Button className="w-full" variant="outline">

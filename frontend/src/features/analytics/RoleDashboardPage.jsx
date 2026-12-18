@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -22,6 +22,7 @@ import { analyticsApi, emergencyApi, inventoryApi, reservationApi } from '../../
 import { formatDateTime, formatINR } from '../../utils/formatters';
 
 export function RoleDashboardPage() {
+  const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
   const { lastEventAt, unreadCount } = useSelector((state) => state.notifications);
   const { history: searchHistory } = useSelector((state) => state.search);
@@ -101,7 +102,7 @@ export function RoleDashboardPage() {
           <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
             Mission Control — {user?.name}
           </h1>
-          <p className="mt-1 text-sm text-()">
+          <p className="mt-1 text-sm text-(--ug-text-muted)">
             Live operational overview powered by database metrics and Socket.IO alerts.
           </p>
         </div>
@@ -143,7 +144,7 @@ export function RoleDashboardPage() {
           title="Organization Onboarding Required"
           description="Link your account to a factory, supplier depot, or warehouse before viewing tenant metrics and SOS operations."
           actionLabel="Complete Onboarding"
-          onAction={() => {}}
+          onAction={() => navigate('/app/onboarding')}
         />
       ) : loading ? (
         <CardListSkeleton count={3} />
@@ -154,47 +155,47 @@ export function RoleDashboardPage() {
           {/* KPI Strip */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
-              <div className="font-mono text-[11px] uppercase text-()">
+              <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                 Active Emergency SOS
               </div>
-              <div className="mt-1 font-mono text-2xl font-bold text-()">
+              <div className="mt-1 font-mono text-2xl font-bold text-(--ug-accent)">
                 {overview?.emergencyRequests?.activeRequests ?? 0}
               </div>
-              <div className="mt-1 text-xs text-()">
+              <div className="mt-1 text-xs text-(--ug-text-muted)">
                 {overview?.emergencyRequests?.fulfilledRequests ?? 0} fulfilled total
               </div>
             </Card>
             <Card>
-              <div className="font-mono text-[11px] uppercase text-()">
+              <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                 {isSupplyRole ? 'Available Units (Org)' : 'Network Inventory (Org)'}
               </div>
-              <div className="mt-1 font-mono text-2xl font-bold text-()">
+              <div className="mt-1 font-mono text-2xl font-bold text-(--ug-text)">
                 {overview?.inventory?.availableUnits ?? 0}
               </div>
-              <div className="mt-1 text-xs text-()">
+              <div className="mt-1 text-xs text-(--ug-text-muted)">
                 {overview?.inventory?.lowStockCount ?? 0} low-stock alert(s)
               </div>
             </Card>
             <Card>
-              <div className="font-mono text-[11px] uppercase text-()">
+              <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                 Est. Downtime Avoided
               </div>
-              <div className="mt-1 flex items-center gap-2 font-mono text-2xl font-bold text-()">
+              <div className="mt-1 flex items-center gap-2 font-mono text-2xl font-bold text-(--ug-success)">
                 <TrendingDown className="h-5 w-5" />
                 {overview?.downtimeEstimates?.estimatedDowntimeAvoidedHours ?? 0}h
               </div>
-              <div className="mt-1 text-xs text-()">
+              <div className="mt-1 text-xs text-(--ug-text-muted)">
                 Est. {formatINR(overview?.downtimeEstimates?.estimatedFinancialLossAvoided ?? 0)}
               </div>
             </Card>
             <Card>
-              <div className="font-mono text-[11px] uppercase text-()">
+              <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
                 Unread Alerts
               </div>
-              <div className="mt-1 font-mono text-2xl font-bold text-()">
+              <div className="mt-1 font-mono text-2xl font-bold text-(--ug-text)">
                 {unreadCount}
               </div>
-              <Link to="/app/notifications" className="mt-1 inline-block text-xs text-() hover:underline">
+              <Link to="/app/notifications" className="mt-1 inline-block text-xs text-(--ug-accent) hover:underline">
                 Open Notification Center →
               </Link>
             </Card>
@@ -206,7 +207,7 @@ export function RoleDashboardPage() {
               <CardHeader
                 title={isSupplyRole ? 'Incoming & Active SOS Feed' : 'My Emergency Requests'}
                 action={
-                  <Link to="/app/emergency" className="text-xs font-medium text-() hover:underline">
+                  <Link to="/app/emergency" className="text-xs font-medium text-(--ug-accent) hover:underline">
                     View all →
                   </Link>
                 }
@@ -219,18 +220,18 @@ export function RoleDashboardPage() {
                     <Link
                       key={r._id}
                       to={`/app/emergency/${r._id}`}
-                      className="flex items-center justify-between gap-3 border border-() bg-() p-3 hover:border-()"
+                      className="flex items-center justify-between gap-3 border border-(--ug-border) bg-(--ug-surface-elevated) p-3 hover:border-(--ug-accent)/50"
                     >
                       <div className="min-w-0">
-                        <div className="font-mono text-xs font-bold text-()">
+                        <div className="font-mono text-xs font-bold text-(--ug-accent)">
                           {r.requestCode} • {r.status}
                         </div>
                         <div className="truncate text-sm font-medium">{r.title}</div>
-                        <div className="text-xs text-()">
+                        <div className="text-xs text-(--ug-text-muted)">
                           Qty {r.requiredQuantity} • {formatDateTime(r.deliveryDeadline)}
                         </div>
                       </div>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-()" />
+                      <ArrowRight className="h-4 w-4 shrink-0 text-(--ug-text-muted)" />
                     </Link>
                   ))
                 )}
@@ -242,7 +243,7 @@ export function RoleDashboardPage() {
               <CardHeader
                 title="Stock Reservations"
                 action={
-                  <Link to="/app/reservations" className="text-xs font-medium text-() hover:underline">
+                  <Link to="/app/reservations" className="text-xs font-medium text-(--ug-accent) hover:underline">
                     Manage →
                   </Link>
                 }
@@ -254,10 +255,10 @@ export function RoleDashboardPage() {
                   reservations.map((rsv) => (
                     <div
                       key={rsv._id}
-                      className="flex items-center justify-between gap-3 border border-() bg-() p-3 text-xs"
+                      className="flex items-center justify-between gap-3 border border-(--ug-border) bg-(--ug-surface-elevated) p-3 text-xs"
                     >
                       <div>
-                        <div className="font-mono font-bold text-()">
+                        <div className="font-mono font-bold text-(--ug-accent)">
                           {rsv.reservationCode}
                         </div>
                         <div className="font-medium">
@@ -268,7 +269,7 @@ export function RoleDashboardPage() {
                         <Badge tone={rsv.status === 'ACTIVE' ? 'amber' : 'success'}>
                           {rsv.status}
                         </Badge>
-                        <div className="mt-1 font-mono text-()">
+                        <div className="mt-1 font-mono text-(--ug-text-muted)">
                           {formatINR(rsv.totalAmount)}
                         </div>
                       </div>
@@ -286,24 +287,24 @@ export function RoleDashboardPage() {
                 title="Low-Stock Inventory Warnings"
                 subtitle="Items at or below configured low-stock threshold"
                 action={
-                  <Link to="/app/inventory" className="text-xs text-() hover:underline">
+                  <Link to="/app/inventory" className="text-xs text-(--ug-accent) hover:underline">
                     Open Inventory →
                   </Link>
                 }
               />
               <div className="mt-4 space-y-2">
                 {lowStockItems.length === 0 ? (
-                  <div className="text-xs text-()">
+                  <div className="text-xs text-(--ug-text-muted)">
                     No low-stock listings currently flagged.
                   </div>
                 ) : (
                   lowStockItems.map((inv) => (
                     <div
                       key={inv._id}
-                      className="flex items-center justify-between border border-() bg-() p-3 text-xs"
+                      className="flex items-center justify-between border border-(--ug-border) bg-(--ug-surface-elevated) p-3 text-xs"
                     >
                       <div>
-                        <span className="font-mono font-bold text-()">
+                        <span className="font-mono font-bold text-(--ug-accent)">
                           {inv.partNumber}
                         </span>{' '}
                         — {inv.partName}
@@ -322,14 +323,14 @@ export function RoleDashboardPage() {
                 <CardHeader
                   title="Recent Spare-Part Searches"
                   action={
-                    <Link to="/app/search" className="text-xs text-() hover:underline">
+                    <Link to="/app/search" className="text-xs text-(--ug-accent) hover:underline">
                       New Search →
                     </Link>
                   }
                 />
                 <div className="mt-4 space-y-2">
                   {searchHistory.length === 0 ? (
-                    <div className="text-xs text-()">
+                    <div className="text-xs text-(--ug-text-muted)">
                       No recent searches in this browser session.
                     </div>
                   ) : (
@@ -337,7 +338,7 @@ export function RoleDashboardPage() {
                       <Link
                         key={item.id}
                         to={`/app/search?q=${encodeURIComponent(item.query)}`}
-                        className="block border border-() bg-() p-2.5 text-xs hover:border-()"
+                        className="block border border-(--ug-border) bg-(--ug-surface-elevated) p-2.5 text-xs hover:border-(--ug-accent)/50"
                       >
                         <div className="font-medium">{item.query}</div>
                       </Link>
@@ -350,13 +351,13 @@ export function RoleDashboardPage() {
                 <CardHeader
                   title="Inter-Factory Surplus Network"
                   action={
-                    <Link to="/app/resources" className="text-xs text-() hover:underline">
+                    <Link to="/app/resources" className="text-xs text-(--ug-accent) hover:underline">
                       Browse Resources →
                     </Link>
                   }
                 />
-                <div className="mt-4 flex items-center gap-3 text-xs text-()">
-                  <Share2 className="h-8 w-8 text-() shrink-0" />
+                <div className="mt-4 flex items-center gap-3 text-xs text-(--ug-text-muted)">
+                  <Share2 className="h-8 w-8 text-(--ug-accent) shrink-0" />
                   <p>
                     Check peer factories for idle surplus bearings, motors, or sensors when
                     commercial suppliers are out of stock.

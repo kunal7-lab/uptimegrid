@@ -111,7 +111,7 @@ export function ReservationsPage() {
           <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
             Stock Reservations &amp; Release Control
           </h1>
-          <p className="mt-1 text-sm text-()">
+          <p className="mt-1 text-sm text-(--ug-text-muted)">
             Track active concurrency-safe stock holds, live expiry countdowns, cancellations, and
             fulfillment confirmations.
           </p>
@@ -157,33 +157,33 @@ export function ReservationsPage() {
               <Card key={rsv._id} className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-mono text-xs font-bold text-()">
+                    <div className="font-mono text-xs font-bold text-(--ug-accent)">
                       {rsv.reservationCode}
                     </div>
                     <h2 className="mt-1 font-display text-base font-bold">
                       {rsv.inventoryId?.partName || 'Reserved Spare Part'}
                     </h2>
-                    <div className="font-mono text-xs text-()">
+                    <div className="font-mono text-xs text-(--ug-text-muted)">
                       {rsv.inventoryId?.partNumber || ''} • {rsv.inventoryId?.manufacturer || ''}
                     </div>
                   </div>
                   <Badge tone={statusTone(rsv.status)}>{rsv.status}</Badge>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 border-y border-() py-2.5 text-xs">
+                <div className="grid grid-cols-3 gap-2 border-y border-(--ug-border) py-2.5 text-xs">
                   <div>
-                    <div className="text-[10px] uppercase text-()">Quantity</div>
+                    <div className="text-[10px] uppercase text-(--ug-text-muted)">Quantity</div>
                     <div className="font-mono font-bold">{rsv.quantity} units</div>
                   </div>
                   <div>
-                    <div className="text-[10px] uppercase text-()">Total</div>
+                    <div className="text-[10px] uppercase text-(--ug-text-muted)">Total</div>
                     <div className="font-mono font-bold">{formatINR(rsv.totalAmount)}</div>
                   </div>
                   <div>
-                    <div className="text-[10px] uppercase text-()">
+                    <div className="text-[10px] uppercase text-(--ug-text-muted)">
                       {rsv.status === RESERVATION_STATUS.ACTIVE ? 'Hold Countdown' : 'Updated'}
                     </div>
-                    <div className="flex items-center gap-1 font-mono font-semibold text-()">
+                    <div className="flex items-center gap-1 font-mono font-semibold text-(--ug-accent)">
                       <Clock className="h-3 w-3" />
                       {rsv.status === RESERVATION_STATUS.ACTIVE
                         ? formatCountdown(rsv.expiresAt, nowMs)
@@ -199,7 +199,7 @@ export function ReservationsPage() {
                       variant="outline"
                       onClick={() => setCancelTarget(rsv)}
                     >
-                      <XCircle className="h-3.5 w-3.5 text-()" />
+                      <XCircle className="h-3.5 w-3.5 text-(--ug-emergency)" />
                       Cancel &amp; Release
                     </Button>
                     <Button size="sm" variant="success" onClick={() => setFulfillTarget(rsv)}>
@@ -221,7 +221,7 @@ export function ReservationsPage() {
         title="Cancel Reservation & Release Stock"
       >
         <form onSubmit={handleCancel} className="space-y-4">
-          <p className="text-xs text-()">
+          <p className="text-xs text-(--ug-text-muted)">
             Cancelling <strong className="font-mono">{cancelTarget?.reservationCode}</strong> will
             atomically release {cancelTarget?.quantity} reserved unit(s) back into available stock.
           </p>
@@ -248,7 +248,7 @@ export function ReservationsPage() {
         title="Confirm Reservation Fulfillment"
       >
         <div className="space-y-4 text-sm">
-          <p className="text-()">
+          <p className="text-(--ug-text-muted)">
             Mark <strong className="font-mono">{fulfillTarget?.reservationCode}</strong> as
             fulfilled? This permanently deducts {fulfillTarget?.quantity} unit(s) from on-hand
             inventory.

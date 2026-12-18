@@ -32,7 +32,7 @@ export function NotificationsPage() {
         <div>
           <Badge tone="amber">REAL-TIME ALERTS</Badge>
           <h1 className="mt-2 font-display text-2xl font-bold">Notification Center</h1>
-          <p className="mt-1 text-xs text-()">
+          <p className="mt-1 text-xs text-(--ug-text-muted)">
             Socket.IO status: {socketConnected ? 'Connected (Live)' : 'Disconnected (REST Sync)'} •{' '}
             {unreadCount} unread
           </p>
@@ -81,18 +81,18 @@ export function NotificationsPage() {
             <Card
               key={n._id}
               className={`flex flex-wrap items-center justify-between gap-3 ${
-                !n.isRead ? 'border-()/60 bg-()/30' : ''
+                !n.isRead ? 'border-(--ug-accent)/60 bg-(--ug-accent-soft)/30' : ''
               }`}
             >
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <Badge tone={!n.isRead ? 'amber' : 'neutral'}>{n.type}</Badge>
-                  <span className="font-mono text-[11px] text-()">
+                  <span className="font-mono text-[11px] text-(--ug-text-muted)">
                     {formatDateTime(n.createdAt)}
                   </span>
                 </div>
                 <div className="font-display text-sm font-bold">{n.title}</div>
-                <p className="text-xs text-()">{n.message}</p>
+                <p className="text-xs text-(--ug-text-muted)">{n.message}</p>
               </div>
 
               <div className="flex items-center gap-2">

@@ -2,7 +2,7 @@ export function Skeleton({ className = '' }) {
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse bg-() ${className}`}
+      className={`animate-pulse bg-(--ug-surface-elevated) ${className}`}
     />
   );
 }
@@ -13,7 +13,7 @@ export function CardListSkeleton({ count = 3 }) {
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="border border-() bg-() p-5 space-y-3"
+          className="border border-(--ug-border) bg-(--ug-surface) p-5 space-y-3"
         >
           <Skeleton className="h-4 w-1/3" />
           <Skeleton className="h-6 w-3/4" />
