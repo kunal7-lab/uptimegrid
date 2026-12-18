@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { EMERGENCY_STATUS, URGENCY_LEVELS } from '../constants/index.js';
-import { coordinatesSchema, objectIdSchema, paginationQuerySchema } from './common.validator.js';
+import {
+  coordinatesSchema,
+  imageAssetInputSchema,
+  objectIdSchema,
+  paginationQuerySchema,
+} from './common.validator.js';
 
 export const createEmergencyRequestSchema = z.object({
   title: z.string().trim().min(3).max(200).optional(),
@@ -30,6 +35,7 @@ export const createEmergencyRequestSchema = z.object({
   proposedProcurementHours: z.coerce.number().min(0).optional(),
   elapsedDowntimeHours: z.coerce.number().min(0).default(0),
   estimatedRepairHours: z.coerce.number().min(0).default(2),
+  images: z.array(imageAssetInputSchema).max(5).optional(),
   idempotencyKey: z.string().trim().min(1).max(120).optional(),
 });
 

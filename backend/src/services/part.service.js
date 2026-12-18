@@ -89,6 +89,7 @@ export async function createSparePart(user, payload, context = {}) {
     alternativePartNumbers: payload.alternativePartNumbers || [],
     unitOfMeasure: payload.unitOfMeasure || 'UNIT',
     description: payload.description,
+    images: payload.images || [],
     organizationId: user.organizationId || null,
     createdBy: user.id,
   });
@@ -136,6 +137,7 @@ export async function updateSparePart(user, id, payload, context = {}) {
     'alternativePartNumbers',
     'unitOfMeasure',
     'description',
+    'images',
     'isActive',
   ];
   for (const field of fields) {

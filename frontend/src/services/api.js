@@ -232,3 +232,45 @@ export const analyticsApi = {
     return unwrap(await apiClient.post('/analytics/downtime/calculate', payload));
   },
 };
+
+export const mediaApi = {
+  async uploadImage({
+    file,
+    category = 'SPARE_PART',
+    caption,
+    targetType,
+    targetId,
+    replacePublicId,
+    onUploadProgress,
+  }) {
+    const form = new FormData();
+    form.append('image', file);
+    form.append('category', category);
+    if (caption) form.append('caption', caption);
+    if (targetType) form.append('targetType', targetType);
+    if (targetId) form.append('targetId', targetId);
+    if (replacePublicId) form.append('replacePublicId', replacePublicId);
+
+    return unwrap(
+      await apiClient.post('/media/upload', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (evt) => {
+          if (onUploadProgress && evt.total) {
+            onUploadProgress(Math.round((evt.loaded * 100) / evt.total));
+          }
+        },
+      })
+    );
+  },
+  async deleteImage({ publicId, targetType, targetId }) {
+    return unwrap(
+      await apiClient.delete('/media', {
+        data: {
+          publicId,
+          ...(targetType ? { targetType } : {}),
+          ...(targetId ? { targetId } : {}),
+        },
+      })
+    );
+  },
+};

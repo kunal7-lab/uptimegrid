@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { INVENTORY_SOURCE_TYPES, PART_CONDITIONS } from '../constants/index.js';
-import { coordinatesSchema, objectIdSchema, paginationQuerySchema } from './common.validator.js';
+import {
+  coordinatesSchema,
+  imageAssetInputSchema,
+  objectIdSchema,
+  paginationQuerySchema,
+} from './common.validator.js';
 
 export const listPartsQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(120).optional(),
@@ -20,6 +25,7 @@ export const createPartSchema = z.object({
   alternativePartNumbers: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
   unitOfMeasure: z.string().trim().min(1).max(30).default('UNIT'),
   description: z.string().trim().max(1000).optional(),
+  images: z.array(imageAssetInputSchema).max(5).optional(),
 });
 
 export const updatePartSchema = createPartSchema.partial().extend({
@@ -74,6 +80,7 @@ export const createInventorySchema = z.object({
   condition: z.enum(Object.values(PART_CONDITIONS)).default(PART_CONDITIONS.NEW),
   isAvailable: z.boolean().default(true),
   estimatedDispatchHours: z.coerce.number().min(0.25).max(720).default(3),
+  images: z.array(imageAssetInputSchema).max(5).optional(),
   isSharedResource: z.boolean().default(false),
   sharingConditions: z
     .object({
@@ -98,6 +105,7 @@ export const updateInventorySchema = z.object({
   estimatedDispatchHours: z.coerce.number().min(0.25).max(720).optional(),
   machineModels: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
   technicalSpecs: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  images: z.array(imageAssetInputSchema).max(5).optional(),
   isSharedResource: z.boolean().optional(),
   sharingConditions: z
     .object({

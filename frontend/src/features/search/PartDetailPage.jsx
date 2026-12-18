@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { AlertTriangle, ArrowLeft, Cpu, Lock, MapPin } from 'lucide-react';
+import { ImageUploadGallery } from '../../components/common/ImageUploadGallery';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -100,17 +101,37 @@ export function PartDetailPage({ inWorkspace = false }) {
         <>
           <div className="grid gap-6 lg:grid-cols-12">
             <Card className="space-y-4 lg:col-span-5">
-              <div className="flex h-52 items-center justify-center border border-(--ug-border) bg-(--ug-bg) ug-blueprint-grid">
-                <div className="text-center space-y-2">
-                  <Cpu className="mx-auto h-12 w-12 text-(--ug-accent)" />
-                  <div className="font-mono text-sm font-bold text-(--ug-accent)">
-                    {part.partNumber}
+              <div className="flex h-52 items-center justify-center overflow-hidden border border-(--ug-border) bg-(--ug-bg) ug-blueprint-grid">
+                {(part.images?.[0]?.url || listings.find((l) => l.images?.length)?.images?.[0]?.url) ? (
+                  <img
+                    src={part.images?.[0]?.url || listings.find((l) => l.images?.length)?.images?.[0]?.url}
+                    alt={part.partName}
+                    className="h-full w-full object-contain p-2"
+                  />
+                ) : (
+                  <div className="text-center space-y-2">
+                    <Cpu className="mx-auto h-12 w-12 text-(--ug-accent)" />
+                    <div className="font-mono text-sm font-bold text-(--ug-accent)">
+                      {part.partNumber}
+                    </div>
+                    <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
+                      {part.category} • {part.unitOfMeasure}
+                    </div>
                   </div>
-                  <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
-                    {part.category} • {part.unitOfMeasure}
-                  </div>
-                </div>
+                )}
               </div>
+
+              {(part.images?.length > 0 || listings.some((l) => l.images?.length > 0)) && (
+                <ImageUploadGallery
+                  readOnly
+                  label="Spare-Part & Supplier Photos"
+                  images={
+                    part.images?.length > 0
+                      ? part.images
+                      : listings.flatMap((l) => l.images || []).slice(0, 4)
+                  }
+                />
+              )}
 
               <div>
                 <Badge tone="amber">{part.manufacturer}</Badge>

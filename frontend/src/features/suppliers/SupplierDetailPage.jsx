@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Clock, Mail, MapPin, Phone, ShieldCheck } from 'lucide-react';
+import { ImageUploadGallery } from '../../components/common/ImageUploadGallery';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { Badge } from '../../components/ui/Badge';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -135,6 +136,16 @@ export function SupplierDetailPage({ inWorkspace = false }) {
                 </Badge>
               ))}
             </div>
+
+            {supplier.images?.length > 0 && (
+              <div className="border-t border-(--ug-border) pt-4">
+                <ImageUploadGallery
+                  readOnly
+                  images={supplier.images}
+                  label="Supplier Facility & Product Showcase"
+                />
+              </div>
+            )}
           </Card>
 
           <Card>

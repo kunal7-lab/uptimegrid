@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { imageAssetSchema } from './schemas/imageAsset.schema.js';
 import {
   normalizeCategory,
   normalizeManufacturer,
@@ -66,6 +67,10 @@ const sparePartSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: 1000,
+    },
+    images: {
+      type: [imageAssetSchema],
+      default: [],
     },
     organizationId: {
       type: mongoose.Schema.Types.ObjectId,

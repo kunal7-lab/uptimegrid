@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { z } from 'zod';
 import { AlertTriangle, Cpu } from 'lucide-react';
+import { ImageUploadGallery } from '../../components/common/ImageUploadGallery';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -61,6 +62,7 @@ export function CreateEmergencyPage() {
     latitude: NAGPUR_DEFAULT_COORDS.latitude,
     description: '',
   });
+  const [images, setImages] = useState([]);
 
   const handleAiPrefill = async () => {
     if (!aiPrompt.trim()) return;
@@ -125,6 +127,7 @@ export function CreateEmergencyPage() {
             longitude: d.longitude,
             latitude: d.latitude,
           },
+          ...(images.length > 0 ? { images } : {}),
         },
         submissionKeyRef.current
       );
@@ -298,6 +301,17 @@ export function CreateEmergencyPage() {
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               className="mt-1.5 w-full border border-(--ug-border) bg-(--ug-bg) p-3 text-sm"
               placeholder="Gate entry details, mounting notes, or urgency context..."
+            />
+          </div>
+
+          <div className="border-t border-(--ug-border) pt-4">
+            <ImageUploadGallery
+              images={images}
+              onChange={setImages}
+              category="DAMAGED_MACHINERY"
+              maxImages={4}
+              label="Damaged Machinery / Broken Part Photos (Optional)"
+              hint="Upload JPEG, PNG, or WebP photos (max 5 MB each) to help suppliers verify compatibility."
             />
           </div>
 

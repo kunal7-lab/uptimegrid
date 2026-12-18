@@ -51,8 +51,17 @@ function ResultCard({
     <Card className="flex flex-col justify-between gap-4 border-(--ug-border-strong)">
       <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-start gap-3">
+            {item.images?.[0]?.url && (
+              <img
+                src={item.images[0].url}
+                alt={item.partName}
+                loading="lazy"
+                className="h-12 w-12 shrink-0 border border-(--ug-border) bg-(--ug-bg) object-cover"
+              />
+            )}
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs font-bold text-(--ug-accent)">
                 {item.partNumber}
               </span>
@@ -75,6 +84,7 @@ function ResultCard({
             <p className="text-xs text-(--ug-text-muted)">
               {item.manufacturer} • {item.category} • {item.condition}
             </p>
+            </div>
           </div>
 
           <div className="text-right">

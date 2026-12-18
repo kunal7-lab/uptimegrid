@@ -231,6 +231,7 @@ export async function createInventoryItem(user, payload, context = {}) {
     estimatedDispatchHours: payload.estimatedDispatchHours ?? supplierProfile?.averageDispatchHours ?? 3,
     isSharedResource,
     sharingConditions: payload.sharingConditions,
+    images: payload.images || [],
     updatedBy: user.id,
   });
 
@@ -333,6 +334,9 @@ export async function updateInventoryItem(user, inventoryId, payload, context = 
   }
   if (payload.sharingConditions !== undefined) {
     setUpdates.sharingConditions = payload.sharingConditions;
+  }
+  if (payload.images !== undefined) {
+    setUpdates.images = payload.images;
   }
   if (payload.coordinates) {
     setUpdates.warehouseLocation = {

@@ -141,6 +141,7 @@ export async function createEmergencyRequest(user, payload, context = {}) {
     estimatedRepairHours: payload.estimatedRepairHours ?? 2,
     status: EMERGENCY_STATUS.OPEN,
     notifiedSupplierOrgIds,
+    images: payload.images || [],
     statusHistory: [
       {
         from: null,

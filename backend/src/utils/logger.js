@@ -29,13 +29,13 @@ const SENSITIVE_KEYS = new Set([
   'firebase_private_key',
   'private_key',
   'fcmtoken',
+  'cloudinary_url',
 ]);
 
 function maskConnectionStrings(str) {
-  return str.replace(
-    /(mongodb(?:\+srv)?:\/\/)([^:\s/@]+):([^@\s]+)@/gi,
-    '$1***:***@'
-  );
+  return str
+    .replace(/(mongodb(?:\+srv)?:\/\/)([^:\s/@]+):([^@\s]+)@/gi, '$1***:***@')
+    .replace(/(cloudinary:\/\/)([^:\s/@]+):([^@\s]+)@/gi, '$1***:***@');
 }
 
 export function redactSensitive(value, depth = 0) {

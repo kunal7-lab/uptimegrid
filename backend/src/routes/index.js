@@ -11,6 +11,7 @@ import reservationRoutes from './reservation.routes.js';
 import resourceSharingRoutes from './resourceSharing.routes.js';
 import notificationRoutes from './notification.routes.js';
 import analyticsRoutes from './analytics.routes.js';
+import mediaRoutes from './media.routes.js';
 
 export function createApiRouter() {
   const router = Router();
@@ -26,5 +27,6 @@ export function createApiRouter() {
   router.use('/resources', resourceSharingRoutes);
   router.use('/notifications', notificationRoutes);
   router.use('/analytics', analyticsRoutes);
+  router.use('/media', mediaRoutes);
   return router;
 }

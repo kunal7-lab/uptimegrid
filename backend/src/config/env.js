@@ -36,6 +36,8 @@ const envSchema = z
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
     AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+    UPLOAD_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+    CLOUDINARY_URL: z.string().trim().optional().default(''),
     GEMINI_API_KEY: z.string().trim().optional().default(''),
     GEMINI_MODEL: z.string().trim().default('gemini-3.5-flash-lite'),
     GEMINI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(8000),

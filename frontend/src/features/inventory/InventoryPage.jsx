@@ -12,6 +12,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { ImageUploadGallery } from '../../components/common/ImageUploadGallery';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -63,6 +64,7 @@ export function InventoryPage() {
     condition: PART_CONDITIONS.NEW,
     estimatedDispatchHours: 2,
     warehouseName: '',
+    images: [],
   });
   const [savingAdd, setSavingAdd] = useState(false);
 
@@ -74,6 +76,7 @@ export function InventoryPage() {
     lowStockThreshold: 2,
     estimatedDispatchHours: 2,
     isAvailable: true,
+    images: [],
   });
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -147,9 +150,11 @@ export function InventoryPage() {
         condition: addForm.condition,
         estimatedDispatchHours: Number(addForm.estimatedDispatchHours),
         ...(addForm.warehouseName.trim() ? { warehouseName: addForm.warehouseName.trim() } : {}),
+        ...(addForm.images?.length > 0 ? { images: addForm.images } : {}),
       });
       toast.success('Inventory record created');
       setShowAddModal(false);
+      setAddForm((prev) => ({ ...prev, partName: '', partNumber: '', manufacturer: '', images: [] }));
       await loadInventory();
     } catch (err) {
       toast.error(err.message || 'Failed to add inventory');
@@ -166,6 +171,7 @@ export function InventoryPage() {
       lowStockThreshold: item.lowStockThreshold ?? 2,
       estimatedDispatchHours: item.estimatedDispatchHours ?? 3,
       isAvailable: item.isAvailable !== false,
+      images: item.images || [],
     });
   };
 
@@ -186,6 +192,7 @@ export function InventoryPage() {
         lowStockThreshold: Number(editForm.lowStockThreshold),
         estimatedDispatchHours: Number(editForm.estimatedDispatchHours),
         isAvailable: Boolean(editForm.isAvailable),
+        images: editForm.images || [],
       });
       toast.success('Inventory updated');
       setEditTarget(null);
@@ -401,12 +408,24 @@ export function InventoryPage() {
                 {items.map((item) => (
                   <tr key={item._id} className="hover:bg-(--ug-surface-elevated)/40">
                     <td className="p-3">
-                      <div className="font-mono font-bold text-(--ug-accent)">
-                        {item.partNumber}
-                      </div>
-                      <div className="font-medium text-(--ug-text)">{item.partName}</div>
-                      <div className="text-[11px] text-(--ug-text-muted)">
-                        {item.manufacturer} • {item.category}
+                      <div className="flex items-center gap-2.5">
+                        {item.images?.[0]?.url && (
+                          <img
+                            src={item.images[0].url}
+                            alt={item.partName}
+                            loading="lazy"
+                            className="h-9 w-9 shrink-0 border border-(--ug-border) object-cover"
+                          />
+                        )}
+                        <div>
+                          <div className="font-mono font-bold text-(--ug-accent)">
+                            {item.partNumber}
+                          </div>
+                          <div className="font-medium text-(--ug-text)">{item.partName}</div>
+                          <div className="text-[11px] text-(--ug-text-muted)">
+                            {item.manufacturer} • {item.category}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td className="p-3 font-mono">{item.condition}</td>
@@ -550,6 +569,13 @@ export function InventoryPage() {
             onChange={(e) => setAddForm({ ...addForm, machineModels: e.target.value })}
             placeholder="CNC Lathe L-300, Fanuc VMC-850"
           />
+          <ImageUploadGallery
+            images={addForm.images}
+            onChange={(nextImages) => setAddForm((prev) => ({ ...prev, images: nextImages }))}
+            category="SUPPLIER_PRODUCT"
+            maxImages={4}
+            label="Supplier Product Photos (Optional)"
+          />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setShowAddModal(false)}>
               Cancel
@@ -615,6 +641,15 @@ export function InventoryPage() {
             />
             <span>Available for discovery &amp; reservations</span>
           </label>
+          <ImageUploadGallery
+            images={editForm.images}
+            onChange={(nextImages) => setEditForm((prev) => ({ ...prev, images: nextImages }))}
+            category="SUPPLIER_PRODUCT"
+            targetType="inventory"
+            targetId={editTarget?._id}
+            maxImages={4}
+            label="Supplier Product Photos"
+          />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setEditTarget(null)}>
               Cancel

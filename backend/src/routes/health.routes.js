@@ -44,6 +44,7 @@ router.get('/ready', (_req, res) => {
       fcmConfigured: Boolean(
         env.FIREBASE_PROJECT_ID && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY
       ),
+      cloudinaryConfigured: Boolean(env.CLOUDINARY_URL),
       timestamp: new Date().toISOString(),
     },
   });

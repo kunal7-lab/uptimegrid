@@ -268,6 +268,7 @@ export function scoreCandidate(inventoryItem, requirement = {}, options = {}) {
     partNumber: inventoryItem.partNumber,
     manufacturer: inventoryItem.manufacturer,
     category: inventoryItem.category,
+    images: inventoryItem.images || [],
     condition: inventoryItem.condition,
     sourceType: inventoryItem.sourceType,
     isSharedResource: Boolean(inventoryItem.isSharedResource),

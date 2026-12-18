@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { EMERGENCY_STATUS, URGENCY_LEVELS } from '../constants/index.js';
 import { geoPointSchema } from './schemas/geoPoint.schema.js';
+import { imageAssetSchema } from './schemas/imageAsset.schema.js';
 
 const statusHistoryEntrySchema = new mongoose.Schema(
   {
@@ -173,6 +174,10 @@ const emergencyRequestSchema = new mongoose.Schema(
     },
     statusHistory: {
       type: [statusHistoryEntrySchema],
+      default: [],
+    },
+    images: {
+      type: [imageAssetSchema],
       default: [],
     },
     idempotencyKey: {

@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { VERIFICATION_STATUS } from '../constants/index.js';
-import { addressSchema, coordinatesSchema, paginationQuerySchema } from './common.validator.js';
+import {
+  addressSchema,
+  coordinatesSchema,
+  imageAssetInputSchema,
+  paginationQuerySchema,
+} from './common.validator.js';
 
 export const listSuppliersQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(120).optional(),
@@ -37,6 +42,7 @@ export const createSupplierSchema = z.object({
   serviceAreas: z.array(z.string().trim().min(1).max(100)).max(100).default([]),
   maxDispatchRadiusKm: z.coerce.number().min(1).max(5000).default(150),
   averageDispatchHours: z.coerce.number().min(0.25).max(720).default(3),
+  images: z.array(imageAssetInputSchema).max(5).optional(),
   verificationStatus: z.enum(Object.values(VERIFICATION_STATUS)).optional(),
 });
 

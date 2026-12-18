@@ -12,6 +12,7 @@ import {
   Send,
   Truck,
 } from 'lucide-react';
+import { ImageUploadGallery } from '../../components/common/ImageUploadGallery';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -347,6 +348,30 @@ export function EmergencyDetailPage() {
                     {formatINR(estimatedImpact.lossAvoided)}
                   </strong>
                 </div>
+              </div>
+            )}
+
+            {((reqData.images || []).length > 0 || isRequester || isAdmin) && (
+              <div className="border-t border-(--ug-border) pt-4">
+                <ImageUploadGallery
+                  images={reqData.images || []}
+                  onChange={(nextImages) =>
+                    setReqData((prev) => (prev ? { ...prev, images: nextImages } : prev))
+                  }
+                  category="DAMAGED_MACHINERY"
+                  targetType="emergency"
+                  targetId={reqData._id}
+                  maxImages={4}
+                  readOnly={
+                    !(isRequester || isAdmin) ||
+                    [
+                      EMERGENCY_STATUS.CLOSED,
+                      EMERGENCY_STATUS.CANCELLED,
+                      EMERGENCY_STATUS.EXPIRED,
+                    ].includes(reqData.status)
+                  }
+                  label="Damaged Machinery & SOS Reference Photos"
+                />
               </div>
             )}
           </Card>

@@ -52,3 +52,13 @@ export const aiSearchRateLimiter = rateLimit({
     'AI search rate limit exceeded. Clear the natural-language prompt and search via structured filters.'
   ),
 });
+
+export const uploadRateLimiter = rateLimit({
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  max: env.isTest ? 1000 : env.UPLOAD_RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: createRateLimitHandler(
+    'Image upload rate limit exceeded. Please wait before uploading or deleting additional media.'
+  ),
+});

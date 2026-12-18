@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { INVENTORY_SOURCE_TYPES, PART_CONDITIONS } from '../constants/index.js';
 import { geoPointSchema } from './schemas/geoPoint.schema.js';
+import { imageAssetSchema } from './schemas/imageAsset.schema.js';
 import {
   normalizeCategory,
   normalizeManufacturer,
@@ -163,6 +164,10 @@ const inventorySchema = new mongoose.Schema(
       maxBorrowDays: { type: Number, min: 1, max: 365 },
       approvalRequired: { type: Boolean, default: true },
       notes: { type: String, trim: true, maxlength: 500 },
+    },
+    images: {
+      type: [imageAssetSchema],
+      default: [],
     },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,

@@ -156,6 +156,7 @@ export async function createSupplierProfile(user, payload, context = {}) {
     serviceAreas: payload.serviceAreas,
     maxDispatchRadiusKm: payload.maxDispatchRadiusKm,
     averageDispatchHours: payload.averageDispatchHours,
+    images: payload.images || [],
     verificationStatus,
     verifiedAt: verificationStatus === VERIFICATION_STATUS.VERIFIED ? new Date() : null,
     verifiedBy: verificationStatus === VERIFICATION_STATUS.VERIFIED ? user.id : null,
@@ -213,6 +214,7 @@ export async function updateSupplierProfile(user, supplierId, payload, context =
     'serviceAreas',
     'maxDispatchRadiusKm',
     'averageDispatchHours',
+    'images',
     'isActive',
   ];
 

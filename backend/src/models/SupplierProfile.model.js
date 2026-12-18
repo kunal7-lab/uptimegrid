@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { VERIFICATION_STATUS } from '../constants/index.js';
 import { geoPointSchema } from './schemas/geoPoint.schema.js';
+import { imageAssetSchema } from './schemas/imageAsset.schema.js';
 
 const supplierProfileSchema = new mongoose.Schema(
   {
@@ -110,6 +111,10 @@ const supplierProfileSchema = new mongoose.Schema(
       min: 0,
       max: 100,
       default: 75,
+    },
+    images: {
+      type: [imageAssetSchema],
+      default: [],
     },
     isActive: {
       type: Boolean,
