@@ -3,6 +3,8 @@ import healthRoutes from './health.routes.js';
 import authRoutes from './auth.routes.js';
 import organizationRoutes from './organization.routes.js';
 import supplierRoutes from './supplier.routes.js';
+import partRoutes from './part.routes.js';
+import inventoryRoutes from './inventory.routes.js';
 
 export function createApiRouter() {
   const router = Router();
@@ -10,5 +12,7 @@ export function createApiRouter() {
   router.use('/auth', authRoutes);
   router.use('/organizations', organizationRoutes);
   router.use('/suppliers', supplierRoutes);
+  router.use('/parts', partRoutes);
+  router.use('/inventory', inventoryRoutes);
   return router;
 }
