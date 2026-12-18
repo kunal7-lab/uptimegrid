@@ -6,6 +6,9 @@ import supplierRoutes from './supplier.routes.js';
 import partRoutes from './part.routes.js';
 import inventoryRoutes from './inventory.routes.js';
 import searchRoutes from './search.routes.js';
+import emergencyRoutes from './emergency.routes.js';
+import reservationRoutes from './reservation.routes.js';
+import resourceSharingRoutes from './resourceSharing.routes.js';
 
 export function createApiRouter() {
   const router = Router();
@@ -16,5 +19,8 @@ export function createApiRouter() {
   router.use('/parts', partRoutes);
   router.use('/inventory', inventoryRoutes);
   router.use('/search', searchRoutes);
+  router.use('/requests', emergencyRoutes);
+  router.use('/reservations', reservationRoutes);
+  router.use('/resources', resourceSharingRoutes);
   return router;
 }
