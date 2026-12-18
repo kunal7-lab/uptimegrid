@@ -1,43 +1,40 @@
 # UPTIMEGRID Backend Build Status
 
 ## Current Phase
-Phase 1 — Foundation (Completed)
+Phase 2 — Authentication, Organizations & Suppliers (Completed)
 
 ## Completed Features
-- Express 5 modular monolith application factory (`src/app.js`) separated from HTTP server startup (`src/server.js`)
-- Environment validation via Zod (`src/config/env.js`) and `.env.example` template
-- MongoDB connection management with replica-set transaction detection (`src/config/database.js`)
-- Security middleware: Helmet, configurable CORS, JSON size limits, MongoDB operator sanitization, rate limiting, request IDs, structured logging with redaction
-- Centralized error handling (`src/middlewares/errorHandler.js`) and standardized response helpers (`src/utils/apiResponse.js`)
-- API versioning (`/api` and `/api/v1`) with `/api/health` and `/api/ready`
+- Phase 1: Express 5 foundation, env validation, MongoDB connection helper, security middlewares, centralized error handler, `/api/health` & `/api/ready`
+- Phase 2:
+  - Mongoose models: `User`, `Organization`, `SupplierProfile`, `RefreshSession`, `AuditLog`, shared `geoPointSchema` with `2dsphere` indexes
+  - JWT access/refresh token system with token purpose verification, sha256 hashed refresh sessions, refresh token rotation, and reuse family revocation
+  - Role-based access control (`MAINTENANCE_ENGINEER`, `SUPPLIER`, `WAREHOUSE_MANAGER`, `ADMINISTRATOR`) and organization ownership guards
+  - Public registration blocking `ADMINISTRATOR` privilege escalation
+  - Organization CRUD (`/api/organizations`, `/api/organizations/me`)
+  - Supplier management & geographic discovery (`/api/suppliers`, `/api/suppliers/:id`) preventing supplier self-verification
 
 ## Pending Features
-- Phase 2: Authentication, RBAC, User, Organization, SupplierProfile, RefreshSession, AuditLog
-- Phase 3: SparePart, Inventory, geographic discovery, CSV import
+- Phase 3: SparePart, Inventory, atomic stock ops, CSV import
 - Phase 4: Gemini extraction + deterministic fallback, hybrid search, recovery ranking, stock confidence
 - Phase 5: EmergencyRequest state machine, atomic Reservations, resource sharing, downtime calculator
 - Phase 6: Socket.IO real-time events, persistent Notifications, database analytics
 - Phase 7: Seed script, OpenAPI YAML, architecture & frontend integration docs, full QA
 
-## Architectural Decisions
-- Express 5 (`^5.3.0`) is used; `sanitizeMiddleware` redefines `req.query` safely instead of assuming mutability of the Express 5 query getter.
-- `runInTransaction` uses Mongoose transactions when replica set is detected or `MONGO_SUPPORTS_TRANSACTIONS=true`, and falls back to atomic `findOneAndUpdate` single-document operations on standalone MongoDB.
-
 ## Implemented API Endpoints
-- `GET /api/health`
-- `GET /api/ready`
-- `GET /api/v1/health`
-- `GET /api/v1/ready`
+- `GET /api/health`, `GET /api/ready`
+- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `PATCH /api/auth/profile`, `POST /api/auth/change-password`
+- `POST /api/organizations`, `GET /api/organizations/me`, `PATCH /api/organizations/me`
+- `GET /api/suppliers`, `GET /api/suppliers/:id`, `POST /api/suppliers`, `PATCH /api/suppliers/:id`
 
 ## Test Results
-- Phase 1: 3 test files, 9/9 tests passed (`tests/unit/env.test.js`, `tests/unit/sanitize.test.js`, `tests/integration/health.test.js`).
+- 5 test files, 21/21 tests passed (`env`, `sanitize`, `auth.utils`, `health`, `auth-rbac`).
 
 ## Missing Infrastructure / Credentials
-- Local `mongod` is not installed/running in this environment (`MONGODB_URI` not configured).
-- `GEMINI_API_KEY` not configured (deterministic fallback will be implemented).
+- Local `mongod` is not installed/running (`MONGODB_URI` not configured).
+- `GEMINI_API_KEY` not configured.
 
 ## Latest Successful Git Commit
-- `feat: configure backend application and database connection` (Phase 1)
+- Pending Phase 2 commit on branch `backend-core`
 
 ## Exact Next Implementation Task
-- Phase 2: Implement core Mongoose models, JWT auth with refresh token rotation, RBAC, organization management, and supplier discovery.
+- Phase 3: Implement `SparePart` and `Inventory` models, atomic stock operations, low-stock detection, and intelligent CSV inventory import with sample CSV.
