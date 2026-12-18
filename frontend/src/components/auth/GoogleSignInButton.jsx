@@ -98,7 +98,9 @@ export function GoogleSignInButton({
         });
 
         containerRef.current.innerHTML = '';
-        const width = Math.min(Math.max(containerRef.current.offsetWidth || 340, 240), 420);
+        const parentWidth = containerRef.current.parentElement?.offsetWidth || 0;
+        const measuredWidth = containerRef.current.offsetWidth || parentWidth || 280;
+        const width = Math.min(Math.max(measuredWidth, 200), 400);
         window.google.accounts.id.renderButton(containerRef.current, {
           type: 'standard',
           theme: resolvedTheme === 'dark' ? 'filled_black' : 'outline',
@@ -135,7 +137,7 @@ export function GoogleSignInButton({
       {clientId && (
         <div
           ref={containerRef}
-          className={`flex min-h-11 w-full items-center justify-center ${
+          className={`flex min-h-11 w-full max-w-full items-center justify-center overflow-hidden ${
             gisReady ? '' : 'hidden'
           } ${loading || disabled ? 'pointer-events-none opacity-60' : ''}`}
         />

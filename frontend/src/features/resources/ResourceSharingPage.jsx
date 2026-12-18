@@ -191,9 +191,11 @@ export function ResourceSharingPage() {
         <>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {resources.map((resItem) => {
+              const userOrgId =
+                user?.organizationId?._id || user?.organizationId?.id || user?.organizationId;
               const isOwn =
-                user?.organizationId &&
-                String(resItem.organizationId) === String(user.organizationId);
+                userOrgId &&
+                String(resItem.organizationId) === String(userOrgId);
               return (
                 <Card key={resItem._id} className="flex flex-col justify-between gap-4">
                   <div className="space-y-2.5">
@@ -269,11 +271,11 @@ export function ResourceSharingPage() {
         />
         <form onSubmit={handleDecideTransfer} className="mt-4 grid gap-3 sm:grid-cols-4">
           <Input
-            label="Transfer ObjectId"
+            label="Transfer ID"
             mono
             value={decisionTransferId}
             onChange={(e) => setDecisionTransferId(e.target.value)}
-            placeholder="24-char Transfer ID"
+            placeholder="Enter Transfer UUID"
           />
           <Select
             label="Decision"

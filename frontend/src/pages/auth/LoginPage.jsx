@@ -75,7 +75,7 @@ export function LoginPage() {
     <div className="min-h-screen bg-(--ug-bg) text-(--ug-text)">
       <PublicNavbar />
       <main className="mx-auto grid max-w-5xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+        <div className="min-w-0 lg:col-span-7">
           <Card className="p-6 sm:p-8">
             <Badge tone="amber">OPERATOR ACCESS</Badge>
             <h1 className="mt-3 font-display text-2xl font-bold">Sign In to Mission Control</h1>
@@ -150,7 +150,7 @@ export function LoginPage() {
           </Card>
         </div>
 
-        <div className="lg:col-span-5">
+        <div className="min-w-0 lg:col-span-5">
           <Card className="bg-(--ug-surface) space-y-4">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-(--ug-accent)" />
@@ -171,9 +171,9 @@ export function LoginPage() {
                   onClick={() => applyDemoCredentials(acct.email)}
                   className="flex w-full items-center justify-between border border-(--ug-border) bg-(--ug-bg) px-3 py-2.5 text-left transition-colors hover:border-(--ug-accent) cursor-pointer"
                 >
-                  <div>
+                  <div className="min-w-0 flex-1 pr-2">
                     <div className="text-xs font-semibold text-(--ug-text)">{acct.label}</div>
-                    <div className="font-mono text-[11px] text-(--ug-text-muted)">
+                    <div className="truncate font-mono text-[11px] text-(--ug-text-muted)">
                       {acct.email}
                     </div>
                   </div>

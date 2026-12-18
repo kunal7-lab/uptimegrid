@@ -96,23 +96,29 @@ export function EmergencyDetailPage() {
 
   // Load supplier inventory for linking quotation if user is supplier/warehouse
   useEffect(() => {
-    if (!user?.organizationId) return undefined;
+    const userOrgId = user?.organizationId?._id || user?.organizationId?.id || user?.organizationId;
+    if (!userOrgId) return undefined;
     if (![ROLES.SUPPLIER, ROLES.WAREHOUSE_MANAGER, ROLES.ADMINISTRATOR].includes(user.role)) {
       return undefined;
     }
     const controller = new AbortController();
     inventoryApi
-      .listInventory({ organizationId: user.organizationId, limit: 50 }, controller.signal)
+      .listInventory({ organizationId: userOrgId, limit: 50 }, controller.signal)
       .then(({ data }) => setMyInventory(data?.inventory || []))
       .catch(() => {});
     return () => controller.abort();
   }, [user?.organizationId, user?.role]);
 
-  const userOrgId = user?.organizationId ? String(user.organizationId) : null;
+  const userOrgId = user?.organizationId?._id || user?.organizationId?.id || user?.organizationId;
+  const normalizedUserOrgId = userOrgId ? String(userOrgId) : null;
   const requesterOrgId = reqData?.requesterOrgId?._id || reqData?.requesterOrgId;
-  const isRequester = Boolean(userOrgId && requesterOrgId && String(requesterOrgId) === userOrgId);
+  const isRequester = Boolean(
+    normalizedUserOrgId && requesterOrgId && String(requesterOrgId) === normalizedUserOrgId
+  );
   const isAcceptedSupplier = Boolean(
-    userOrgId && reqData?.acceptedSupplierOrgId && String(reqData.acceptedSupplierOrgId) === userOrgId
+    normalizedUserOrgId &&
+      reqData?.acceptedSupplierOrgId &&
+      String(reqData.acceptedSupplierOrgId) === normalizedUserOrgId
   );
   const isAdmin = user?.role === ROLES.ADMINISTRATOR;
 
@@ -120,7 +126,7 @@ export function EmergencyDetailPage() {
     !isRequester &&
     [ROLES.SUPPLIER, ROLES.WAREHOUSE_MANAGER, ROLES.ADMINISTRATOR].includes(user?.role) &&
     [EMERGENCY_STATUS.OPEN, EMERGENCY_STATUS.QUOTED].includes(reqData?.status) &&
-    !responses.some((r) => String(r.supplierOrgId) === userOrgId);
+    !responses.some((r) => String(r.supplierOrgId) === normalizedUserOrgId);
 
   const canAcceptQuote =
     (isRequester || isAdmin) &&

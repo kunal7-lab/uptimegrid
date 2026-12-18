@@ -92,7 +92,7 @@ export function InventoryPage() {
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
 
-  const orgId = user?.organizationId;
+  const orgId = user?.organizationId?._id || user?.organizationId?.id || user?.organizationId;
   const userRole = user?.role;
 
   const loadInventory = useCallback(

@@ -2,12 +2,29 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { authApi } from '../services/api';
 import { tokenStorage } from '../services/apiClient';
 
+function normalizeUserSession(rawUser) {
+  if (!rawUser) return null;
+  const orgObj =
+    rawUser.organizationId && typeof rawUser.organizationId === 'object'
+      ? rawUser.organizationId
+      : rawUser.organization || null;
+  const orgId =
+    rawUser.organizationId && typeof rawUser.organizationId === 'object'
+      ? rawUser.organizationId._id || rawUser.organizationId.id || null
+      : rawUser.organizationId ?? null;
+  return {
+    ...rawUser,
+    organizationId: orgId,
+    ...(orgObj ? { organization: orgObj } : {}),
+  };
+}
+
 export const fetchCurrentUser = createAsyncThunk(
   'auth/fetchCurrentUser',
   async (_, { rejectWithValue }) => {
     try {
       const { data } = await authApi.getMe();
-      const user = data?.user || null;
+      const user = normalizeUserSession(data?.user || null);
       if (user) {
         tokenStorage.setSession({ user });
       }
@@ -80,7 +97,7 @@ export const logoutUser = createAsyncThunk('auth/logoutUser', async () => {
   }
 });
 
-const storedUser = tokenStorage.getUser();
+const storedUser = normalizeUserSession(tokenStorage.getUser());
 const storedAccess = tokenStorage.getAccessToken();
 
 const authSlice = createSlice({
@@ -96,10 +113,11 @@ const authSlice = createSlice({
   },
   reducers: {
     setUser(state, action) {
-      state.user = action.payload;
-      state.isAuthenticated = Boolean(action.payload && tokenStorage.getAccessToken());
-      if (action.payload) {
-        tokenStorage.setSession({ user: action.payload });
+      const normalized = normalizeUserSession(action.payload);
+      state.user = normalized;
+      state.isAuthenticated = Boolean(normalized && tokenStorage.getAccessToken());
+      if (normalized) {
+        tokenStorage.setSession({ user: normalized });
       }
     },
     markSessionExpired(state) {

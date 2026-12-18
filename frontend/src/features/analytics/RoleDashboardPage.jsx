@@ -34,7 +34,7 @@ export function RoleDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const orgId = user?.organizationId;
+  const orgId = user?.organizationId?._id || user?.organizationId?.id || user?.organizationId;
   const userRole = user?.role;
   const isSupplyRole = [ROLES.SUPPLIER, ROLES.WAREHOUSE_MANAGER, ROLES.ADMINISTRATOR].includes(
     userRole
