@@ -1,0 +1,105 @@
+export const ROLES = Object.freeze({
+  MAINTENANCE_ENGINEER: 'MAINTENANCE_ENGINEER',
+  SUPPLIER: 'SUPPLIER',
+  WAREHOUSE_MANAGER: 'WAREHOUSE_MANAGER',
+  ADMINISTRATOR: 'ADMINISTRATOR',
+});
+
+export const ROLE_LABELS = Object.freeze({
+  [ROLES.MAINTENANCE_ENGINEER]: 'Maintenance Engineer',
+  [ROLES.SUPPLIER]: 'Supplier',
+  [ROLES.WAREHOUSE_MANAGER]: 'Warehouse Manager',
+  [ROLES.ADMINISTRATOR]: 'Administrator',
+});
+
+export const PUBLIC_ROLES = [
+  ROLES.MAINTENANCE_ENGINEER,
+  ROLES.SUPPLIER,
+  ROLES.WAREHOUSE_MANAGER,
+];
+
+export const ORG_TYPES = Object.freeze({
+  FACTORY: 'FACTORY',
+  SUPPLIER: 'SUPPLIER',
+  WAREHOUSE: 'WAREHOUSE',
+  HYBRID: 'HYBRID',
+});
+
+export const VERIFICATION_STATUS = Object.freeze({
+  UNVERIFIED: 'UNVERIFIED',
+  PENDING: 'PENDING',
+  VERIFIED: 'VERIFIED',
+  SUSPENDED: 'SUSPENDED',
+});
+
+export const PART_CONDITIONS = Object.freeze({
+  NEW: 'NEW',
+  REFURBISHED: 'REFURBISHED',
+  SURPLUS_UNUSED: 'SURPLUS_UNUSED',
+  TESTED_USED: 'TESTED_USED',
+});
+
+export const URGENCY_LEVELS = Object.freeze({
+  LOW: 'LOW',
+  MEDIUM: 'MEDIUM',
+  HIGH: 'HIGH',
+  CRITICAL: 'CRITICAL',
+});
+
+export const EMERGENCY_STATUS = Object.freeze({
+  OPEN: 'OPEN',
+  QUOTED: 'QUOTED',
+  RESERVED: 'RESERVED',
+  DISPATCHED: 'DISPATCHED',
+  DELIVERED: 'DELIVERED',
+  CLOSED: 'CLOSED',
+  CANCELLED: 'CANCELLED',
+  EXPIRED: 'EXPIRED',
+});
+
+export const EMERGENCY_STATUS_ORDER = [
+  EMERGENCY_STATUS.OPEN,
+  EMERGENCY_STATUS.QUOTED,
+  EMERGENCY_STATUS.RESERVED,
+  EMERGENCY_STATUS.DISPATCHED,
+  EMERGENCY_STATUS.DELIVERED,
+  EMERGENCY_STATUS.CLOSED,
+];
+
+export const RESERVATION_STATUS = Object.freeze({
+  ACTIVE: 'ACTIVE',
+  FULFILLED: 'FULFILLED',
+  CANCELLED: 'CANCELLED',
+  EXPIRED: 'EXPIRED',
+});
+
+export const STOCK_CONFIDENCE_LABELS = Object.freeze({
+  RECENTLY_CONFIRMED: 'Recently confirmed',
+  CONFIRMATION_RECOMMENDED: 'Confirmation recommended',
+  STALE_INVENTORY: 'Stale inventory',
+});
+
+export const INDUSTRIAL_CATEGORIES = [
+  'BEARINGS',
+  'MOTORS',
+  'SENSORS',
+  'HYDRAULICS',
+  'PNEUMATICS',
+  'DRIVES',
+  'BELTS',
+  'SEALS',
+];
+
+export const NAGPUR_DEFAULT_COORDS = {
+  longitude: 78.9942,
+  latitude: 21.1165,
+  label: 'MIDC Hingna, Nagpur',
+};
+
+export const RANKING_WEIGHTS = Object.freeze({
+  technicalMatch: 40,
+  stockAvailability: 25,
+  deliveryPriority: 20,
+  proximity: 10,
+  supplierVerification: 5,
+});
