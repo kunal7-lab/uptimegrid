@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getDatabaseStatus } from '../config/database.js';
 import { env } from '../config/env.js';
 import { ERROR_CODES } from '../constants/index.js';
+import { isCloudinaryConfigured } from '../services/cloudinary.service.js';
 import { sendError, sendSuccess } from '../utils/apiResponse.js';
 
 const router = Router();
@@ -44,7 +45,7 @@ router.get('/ready', (_req, res) => {
       fcmConfigured: Boolean(
         env.FIREBASE_PROJECT_ID && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY
       ),
-      cloudinaryConfigured: Boolean(env.CLOUDINARY_URL),
+      cloudinaryConfigured: isCloudinaryConfigured(),
       timestamp: new Date().toISOString(),
     },
   });

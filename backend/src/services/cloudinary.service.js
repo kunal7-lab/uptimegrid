@@ -91,12 +91,19 @@ export function assertCategoryRolePermission(user, category) {
 
 export function assertAssetOwnership(user, publicId) {
   const id = String(publicId || '').trim();
-  if (!id.startsWith('uptimegrid/')) {
+  const segments = id.split('/');
+  const hasValidStructure =
+    segments.length === 4 &&
+    segments[0] === 'uptimegrid' &&
+    segments.every((seg) => Boolean(seg) && seg !== '.' && seg !== '..' && !seg.includes('\\'));
+
+  if (!hasValidStructure) {
     throw new AppError('Invalid asset scope', 400, ERROR_CODES.BAD_REQUEST);
   }
   if (user.role === ROLES.ADMINISTRATOR) return;
-  const orgSegment = user.organizationId ? `/${user.organizationId}/` : null;
-  if (!orgSegment || !id.includes(orgSegment)) {
+
+  const orgId = user.organizationId ? String(user.organizationId).trim() : '';
+  if (!orgId || segments[2] !== orgId) {
     throw new AppError(
       'You do not have permission to modify or delete another organization asset',
       403,
@@ -111,36 +118,48 @@ async function resolveOwnedTargetDocument(user, targetType, targetId) {
   const orgId = user.organizationId ? String(user.organizationId) : null;
 
   if (targetType === 'emergency') {
+    if (![ROLES.MAINTENANCE_ENGINEER, ROLES.WAREHOUSE_MANAGER, ROLES.ADMINISTRATOR].includes(user.role)) {
+      throw new AppError('Role is not authorized to modify SOS photos', 403, ERROR_CODES.FORBIDDEN);
+    }
     const doc = await EmergencyRequest.findById(targetId);
     if (!doc) throw new AppError('Emergency request not found', 404, ERROR_CODES.NOT_FOUND);
-    if (!isAdmin && String(doc.requesterOrgId) !== orgId) {
+    if (!isAdmin && (!orgId || String(doc.requesterOrgId) !== orgId)) {
       throw new AppError('Only the requesting organization can modify SOS photos', 403, ERROR_CODES.FORBIDDEN);
     }
     return doc;
   }
 
   if (targetType === 'inventory') {
+    if (![ROLES.SUPPLIER, ROLES.WAREHOUSE_MANAGER, ROLES.ADMINISTRATOR].includes(user.role)) {
+      throw new AppError('Role is not authorized to modify inventory photos', 403, ERROR_CODES.FORBIDDEN);
+    }
     const doc = await Inventory.findById(targetId);
     if (!doc) throw new AppError('Inventory record not found', 404, ERROR_CODES.NOT_FOUND);
-    if (!isAdmin && String(doc.organizationId) !== orgId) {
+    if (!isAdmin && (!orgId || String(doc.organizationId) !== orgId)) {
       throw new AppError('You do not own this inventory record', 403, ERROR_CODES.FORBIDDEN);
     }
     return doc;
   }
 
   if (targetType === 'part') {
+    if (![ROLES.SUPPLIER, ROLES.WAREHOUSE_MANAGER, ROLES.ADMINISTRATOR].includes(user.role)) {
+      throw new AppError('Role is not authorized to modify spare part images', 403, ERROR_CODES.FORBIDDEN);
+    }
     const doc = await SparePart.findById(targetId);
     if (!doc) throw new AppError('Spare part not found', 404, ERROR_CODES.NOT_FOUND);
-    if (!isAdmin && doc.organizationId && String(doc.organizationId) !== orgId) {
+    if (!isAdmin && (!doc.organizationId || !orgId || String(doc.organizationId) !== orgId)) {
       throw new AppError('You do not have permission to modify this spare part', 403, ERROR_CODES.FORBIDDEN);
     }
     return doc;
   }
 
   if (targetType === 'supplier') {
+    if (![ROLES.SUPPLIER, ROLES.ADMINISTRATOR].includes(user.role)) {
+      throw new AppError('Role is not authorized to modify supplier profile photos', 403, ERROR_CODES.FORBIDDEN);
+    }
     const doc = await SupplierProfile.findById(targetId);
     if (!doc) throw new AppError('Supplier profile not found', 404, ERROR_CODES.NOT_FOUND);
-    if (!isAdmin && String(doc.organizationId) !== orgId) {
+    if (!isAdmin && (!orgId || String(doc.organizationId) !== orgId)) {
       throw new AppError('You do not own this supplier profile', 403, ERROR_CODES.FORBIDDEN);
     }
     return doc;

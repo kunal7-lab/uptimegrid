@@ -120,7 +120,7 @@ export async function updateSparePart(user, id, payload, context = {}) {
     user.organizationId &&
     String(part.organizationId) === String(user.organizationId);
 
-  if (!isAdmin && !isCreatorOrg && part.organizationId !== null) {
+  if (!isAdmin && !isCreatorOrg) {
     throw new AppError(
       'You do not have permission to update this spare part definition',
       403,

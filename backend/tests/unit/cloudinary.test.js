@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROLES } from '../../src/constants/index.js';
 import { AuditLog } from '../../src/models/AuditLog.model.js';
+import { SparePart } from '../../src/models/SparePart.model.js';
 import {
   assertAssetOwnership,
   assertCategoryRolePermission,
+  isCloudinaryConfigured,
   parseCloudinaryUrl,
   removeIndustrialImage,
   sanitizeCloudinaryError,
@@ -101,6 +103,101 @@ describe('Cloudinary Security, Validation & Service Layer', () => {
         'uptimegrid/supplier_product/org-A/abc123'
       )
     ).not.toThrow();
+
+    // Strict segment ownership blocks wrong-segment placement, prefix collisions, and traversal
+    expect(() =>
+      assertAssetOwnership(
+        { role: ROLES.SUPPLIER, organizationId: 'org-A' },
+        'uptimegrid/org-A/org-B/abc123'
+      )
+    ).toThrow(/another organization/i);
+
+    expect(() =>
+      assertAssetOwnership(
+        { role: ROLES.SUPPLIER, organizationId: 'org-A' },
+        'uptimegrid/supplier_product/org-A-spoof/abc123'
+      )
+    ).toThrow(/another organization/i);
+
+    expect(() =>
+      assertAssetOwnership(
+        { role: ROLES.SUPPLIER, organizationId: 'org-A' },
+        'uptimegrid/supplier_product/org-A/../org-B/abc123'
+      )
+    ).toThrow(/Invalid asset scope/i);
+
+    expect(() =>
+      assertAssetOwnership(
+        { role: ROLES.SUPPLIER, organizationId: 'org-A' },
+        'uptimegrid/supplier_product/org-A'
+      )
+    ).toThrow(/Invalid asset scope/i);
+
+    expect(isCloudinaryConfigured('cloudinary://<123>:<your_api_secret>@demo')).toBe(false);
+    expect(isCloudinaryConfigured('cloudinary://123456:validSecret@demo-cloud')).toBe(true);
+  });
+
+  it('blocks non-admin modification of SparePart images when organizationId is null', async () => {
+    vi.spyOn(AuditLog, 'create').mockResolvedValue({});
+    const partDoc = {
+      _id: 'part-global-1',
+      organizationId: null,
+      images: [{ publicId: 'uptimegrid/spare_part/admin/asset1', url: 'https://res.cloudinary.com/demo/image/upload/v1/uptimegrid/spare_part/admin/asset1.png' }],
+      save: vi.fn().mockResolvedValue(true),
+    };
+    vi.spyOn(SparePart, 'findById').mockResolvedValue(partDoc);
+
+    const mockClient = {
+      uploader: {
+        upload_stream(_opts, cb) {
+          return {
+            end() {
+              cb(null, {
+                secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/uptimegrid/spare_part/admin/new.png',
+                public_id: 'uptimegrid/spare_part/admin/new',
+                width: 100,
+                height: 100,
+                format: 'png',
+                bytes: 1200,
+              });
+            },
+          };
+        },
+        destroy: vi.fn().mockResolvedValue({ result: 'ok' }),
+      },
+    };
+
+    await expect(
+      uploadIndustrialImage(
+        { id: 'u-sup', role: ROLES.SUPPLIER, organizationId: 'org-1' },
+        { buffer: VALID_PNG_BUFFER, mimetype: 'image/png', originalname: 'p.png' },
+        { category: 'SPARE_PART', targetType: 'part', targetId: 'part-global-1' },
+        {},
+        { cloudinaryClient: mockClient }
+      )
+    ).rejects.toThrow(/permission to modify this spare part/i);
+
+    // MAINTENANCE_ENGINEER cannot attach to any catalog SparePart
+    await expect(
+      uploadIndustrialImage(
+        { id: 'u-eng', role: ROLES.MAINTENANCE_ENGINEER, organizationId: 'org-1' },
+        { buffer: VALID_PNG_BUFFER, mimetype: 'image/png', originalname: 'p.png' },
+        { category: 'SPARE_PART', targetType: 'part', targetId: 'part-global-1' },
+        {},
+        { cloudinaryClient: mockClient }
+      )
+    ).rejects.toThrow(/not authorized/i);
+
+    // Administrator is permitted for shared catalog SparePart (organizationId: null)
+    const adminRes = await uploadIndustrialImage(
+      { id: 'u-admin', role: ROLES.ADMINISTRATOR, organizationId: null },
+      { buffer: VALID_PNG_BUFFER, mimetype: 'image/png', originalname: 'p.png' },
+      { category: 'SPARE_PART', targetType: 'part', targetId: 'part-global-1' },
+      {},
+      { cloudinaryClient: mockClient }
+    );
+    expect(adminRes.image.publicId).toBe('uptimegrid/spare_part/admin/new');
+    expect(partDoc.save).toHaveBeenCalledTimes(1);
   });
 
   it('uploads with optimization transformations, replaces old assets, and deletes cleanly (mocked SDK)', async () => {
