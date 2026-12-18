@@ -6,8 +6,13 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { ROLES } from '../src/constants';
 import { ThemeProvider } from '../src/context/ThemeContext';
+import { NotificationsPage } from '../src/features/notifications/NotificationsPage';
 import { DashboardLayout } from '../src/layouts/DashboardLayout';
 import { notificationApi } from '../src/services/api';
+import {
+  isFirebaseConfigured,
+  registerFcmPushNotifications,
+} from '../src/services/firebaseMessaging';
 import authReducer from '../src/store/authSlice';
 import notificationsReducer, { pushRealtimeNotification } from '../src/store/notificationsSlice';
 import searchReducer from '../src/store/searchSlice';
@@ -124,5 +129,41 @@ describe('Role-specific navigation & Real-time Notification Center', () => {
 
     expect(screen.getByText(/Inventory & CSV/i)).toBeInTheDocument();
     expect(screen.queryByText(/Admin Operations/i)).not.toBeInTheDocument();
+  });
+
+  it('validates Firebase FCM client config and reports missing VAPID key cleanly', async () => {
+    expect(
+      isFirebaseConfigured({
+        apiKey: 'AIzaTest',
+        projectId: 'uptimegrid-test',
+        messagingSenderId: '1065880640150',
+        appId: '1:1065880640150:web:abc',
+      })
+    ).toBe(true);
+
+    const res = await registerFcmPushNotifications({
+      config: {
+        apiKey: 'AIzaTest',
+        projectId: 'uptimegrid-test',
+        messagingSenderId: '1065880640150',
+        appId: '1:1065880640150:web:abc',
+        vapidKey: '',
+      },
+    });
+    expect(res).toEqual({ enabled: false, reason: 'VAPID_KEY_MISSING' });
+
+    vi.spyOn(notificationApi, 'listNotifications').mockResolvedValue({
+      data: { notifications: [], unreadCount: 0 },
+    });
+    render(
+      <Provider store={makeStore(ROLES.MAINTENANCE_ENGINEER)}>
+        <ThemeProvider>
+          <MemoryRouter>
+            <NotificationsPage />
+          </MemoryRouter>
+        </ThemeProvider>
+      </Provider>
+    );
+    expect(await screen.findByText(/Notification Center/i)).toBeInTheDocument();
   });
 });

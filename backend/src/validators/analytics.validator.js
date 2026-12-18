@@ -21,3 +21,12 @@ export const calculateDowntimeSchema = z.object({
   estimatedRepairHours: z.coerce.number().min(0).default(0),
   currency: z.string().trim().max(10).default('INR'),
 });
+
+export const registerFcmTokenSchema = z.object({
+  token: z.string().trim().min(20).max(512),
+  platform: z.enum(['web', 'android', 'ios']).default('web'),
+});
+
+export const unregisterFcmTokenSchema = z.object({
+  token: z.string().trim().min(20).max(512),
+});

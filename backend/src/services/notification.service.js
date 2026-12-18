@@ -1,5 +1,6 @@
 import { ERROR_CODES } from '../constants/index.js';
 import { Notification } from '../models/Notification.model.js';
+import { User } from '../models/User.model.js';
 import { AppError } from '../utils/AppError.js';
 import { buildPaginationMeta } from '../utils/apiResponse.js';
 import { logger } from '../utils/logger.js';
@@ -103,4 +104,30 @@ export async function markAllNotificationsAsRead(user) {
   return {
     modifiedCount: result.modifiedCount || 0,
   };
+}
+
+export async function registerUserFcmToken(userId, { token, platform = 'web' }) {
+  const user = await User.findById(userId).select('+fcmTokens');
+  if (!user) {
+    throw new AppError('User not found', 404, ERROR_CODES.NOT_FOUND);
+  }
+
+  const cleaned = String(token).trim();
+  const remaining = (user.fcmTokens || []).filter((item) => item.token !== cleaned);
+  remaining.push({ token: cleaned, platform, updatedAt: new Date() });
+
+  // Retain at most 10 active device tokens per user
+  user.fcmTokens = remaining.slice(-10);
+  await user.save();
+
+  return { registered: true, tokenCount: user.fcmTokens.length };
+}
+
+export async function unregisterUserFcmToken(userId, token) {
+  const cleaned = String(token).trim();
+  await User.updateOne(
+    { _id: userId },
+    { $pull: { fcmTokens: { token: cleaned } } }
+  );
+  return { unregistered: true };
 }

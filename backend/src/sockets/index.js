@@ -4,6 +4,7 @@ import { NOTIFICATION_TYPES, ROLES } from '../constants/index.js';
 import { EmergencyRequest } from '../models/EmergencyRequest.model.js';
 import { User } from '../models/User.model.js';
 import { domainEvents } from '../services/eventBus.js';
+import { sendFcmNotificationsForOrgs } from '../services/fcm.service.js';
 import { createNotificationsForOrgs } from '../services/notification.service.js';
 import { verifyAccessToken } from '../utils/jwt.js';
 import { logger } from '../utils/logger.js';
@@ -142,6 +143,17 @@ function bindDomainEventListeners() {
         resourceType: meta.resourceType,
         resourceId: meta.resourceId,
         payload: meta.payload,
+      });
+
+      sendFcmNotificationsForOrgs({
+        targetOrgIds,
+        type: eventType,
+        title: meta.title,
+        message: meta.message,
+        resourceType: meta.resourceType,
+        resourceId: meta.resourceId,
+      }).catch((err) => {
+        logger.warn('FCM dispatch failed', { error: err?.message });
       });
 
       if (!ioInstance) return;

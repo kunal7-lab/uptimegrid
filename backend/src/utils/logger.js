@@ -26,6 +26,9 @@ const SENSITIVE_KEYS = new Set([
   'gemini_api_key',
   'x-api-key',
   'mongodb_uri',
+  'firebase_private_key',
+  'private_key',
+  'fcmtoken',
 ]);
 
 function maskConnectionStrings(str) {

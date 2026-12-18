@@ -40,6 +40,9 @@ const envSchema = z
     GEMINI_MODEL: z.string().trim().default('gemini-3.5-flash-lite'),
     GEMINI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(8000),
     GOOGLE_CLIENT_ID: z.string().trim().optional().default(''),
+    FIREBASE_PROJECT_ID: z.string().trim().optional().default(''),
+    FIREBASE_CLIENT_EMAIL: z.string().trim().optional().default(''),
+    FIREBASE_PRIVATE_KEY: z.string().trim().optional().default(''),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production') {

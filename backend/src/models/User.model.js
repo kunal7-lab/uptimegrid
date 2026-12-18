@@ -62,6 +62,17 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    fcmTokens: {
+      type: [
+        {
+          token: { type: String, required: true, trim: true },
+          platform: { type: String, enum: ['web', 'android', 'ios'], default: 'web' },
+          updatedAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -69,12 +80,14 @@ const userSchema = new mongoose.Schema(
     toJSON: {
       transform(_doc, ret) {
         delete ret.passwordHash;
+        delete ret.fcmTokens;
         return ret;
       },
     },
     toObject: {
       transform(_doc, ret) {
         delete ret.passwordHash;
+        delete ret.fcmTokens;
         return ret;
       },
     },

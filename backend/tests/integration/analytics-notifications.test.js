@@ -121,4 +121,50 @@ describe('Analytics & Notifications APIs', () => {
       { new: true }
     );
   });
+
+  it('POST & DELETE /api/notifications/fcm-token manage device push tokens without requiring org', async () => {
+    const userId = '507f1f77bcf86cd799439011';
+    vi.spyOn(User, 'findById').mockImplementation((id) => {
+      // Used both by authenticate middleware (.lean()) and registerUserFcmToken (.select('+fcmTokens'))
+      const mockDoc = {
+        _id: id,
+        name: 'Operator',
+        email: 'op@nagpur.in',
+        role: ROLES.MAINTENANCE_ENGINEER,
+        organizationId: null,
+        isActive: true,
+        fcmTokens: [],
+        save: vi.fn().mockResolvedValue(true),
+      };
+      return {
+        lean: vi.fn().mockResolvedValue(mockDoc),
+        select: vi.fn().mockResolvedValue(mockDoc),
+      };
+    });
+    const pullSpy = vi.spyOn(User, 'updateOne').mockResolvedValue({ modifiedCount: 1 });
+
+    const token = signAccessToken({
+      userId,
+      role: ROLES.MAINTENANCE_ENGINEER,
+      organizationId: null,
+    });
+
+    const postRes = await request(app)
+      .post('/api/notifications/fcm-token')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ token: 'fcm-web-device-token-1234567890', platform: 'web' });
+
+    expect(postRes.status).toBe(200);
+    expect(postRes.body.data.registered).toBe(true);
+    expect(postRes.body.data.tokenCount).toBe(1);
+
+    const delRes = await request(app)
+      .delete('/api/notifications/fcm-token')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ token: 'fcm-web-device-token-1234567890' });
+
+    expect(delRes.status).toBe(200);
+    expect(delRes.body.data.unregistered).toBe(true);
+    expect(pullSpy).toHaveBeenCalledTimes(1);
+  });
 });

@@ -41,6 +41,9 @@ router.get('/ready', (_req, res) => {
       database: db,
       aiConfigured: Boolean(env.GEMINI_API_KEY),
       googleAuthConfigured: Boolean(env.GOOGLE_CLIENT_ID),
+      fcmConfigured: Boolean(
+        env.FIREBASE_PROJECT_ID && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY
+      ),
       timestamp: new Date().toISOString(),
     },
   });

@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, RefreshCw } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { Bell, BellRing, CheckCheck, RefreshCw } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { CardListSkeleton } from '../../components/ui/Skeleton';
+import { env } from '../../config/env';
+import {
+  getStoredFcmToken,
+  isFirebaseConfigured,
+  registerFcmPushNotifications,
+} from '../../services/firebaseMessaging';
 import {
   fetchNotifications,
   markAllNotificationsRead,
@@ -21,10 +28,33 @@ export function NotificationsPage() {
     (state) => state.notifications
   );
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [pushLoading, setPushLoading] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(() => Boolean(getStoredFcmToken()));
 
   useEffect(() => {
     dispatch(fetchNotifications({ page: 1, limit: 40, ...(unreadOnly ? { unreadOnly: true } : {}) }));
   }, [dispatch, unreadOnly]);
+
+  const handleEnablePush = async () => {
+    setPushLoading(true);
+    try {
+      const result = await registerFcmPushNotifications();
+      if (result.enabled) {
+        setPushEnabled(true);
+        toast.success('Browser push notifications enabled via FCM');
+      } else if (result.reason === 'VAPID_KEY_MISSING') {
+        toast.error('Add VITE_FIREBASE_VAPID_KEY in frontend/.env to enable browser push');
+      } else if (result.reason === 'PERMISSION_DENIED') {
+        toast.error('Browser notification permission was denied');
+      } else {
+        toast.error(`Push notifications unavailable (${result.reason})`);
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Failed to enable push notifications');
+    } finally {
+      setPushLoading(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -34,11 +64,29 @@ export function NotificationsPage() {
           <h1 className="mt-2 font-display text-2xl font-bold">Notification Center</h1>
           <p className="mt-1 text-xs text-(--ug-text-muted)">
             Socket.IO status: {socketConnected ? 'Connected (Live)' : 'Disconnected (REST Sync)'} •{' '}
-            {unreadCount} unread
+            {unreadCount} unread •{' '}
+            {isFirebaseConfigured()
+              ? pushEnabled
+                ? 'FCM Push Active'
+                : env.FIREBASE.vapidKey
+                  ? 'FCM Ready'
+                  : 'FCM Needs VAPID Key'
+              : 'FCM Unconfigured'}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {isFirebaseConfigured() && (
+            <Button
+              size="sm"
+              variant={pushEnabled ? 'success' : 'outline'}
+              loading={pushLoading}
+              onClick={handleEnablePush}
+            >
+              <BellRing className="h-3.5 w-3.5" />
+              {pushEnabled ? 'Push Enabled' : 'Enable Browser Push'}
+            </Button>
+          )}
           <Button
             size="sm"
             variant={unreadOnly ? 'primary' : 'outline'}

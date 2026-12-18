@@ -207,6 +207,12 @@ export const notificationApi = {
   async markAllRead() {
     return unwrap(await apiClient.patch('/notifications/read-all'));
   },
+  async registerFcmToken(payload) {
+    return unwrap(await apiClient.post('/notifications/fcm-token', payload));
+  },
+  async unregisterFcmToken(token) {
+    return unwrap(await apiClient.delete('/notifications/fcm-token', { data: { token } }));
+  },
 };
 
 export const analyticsApi = {

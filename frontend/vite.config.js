@@ -20,6 +20,7 @@ export default defineConfig({
             { name: 'vendor-motion', test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/ },
             { name: 'vendor-charts', test: /node_modules[\\/](recharts|d3-|victory-vendor)[\\/]/ },
             { name: 'vendor-maps', test: /node_modules[\\/](leaflet|react-leaflet)[\\/]/ },
+            { name: 'vendor-firebase', test: /node_modules[\\/](firebase|@firebase)[\\/]/ },
           ],
         },
       },

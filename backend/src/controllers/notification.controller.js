@@ -2,6 +2,8 @@ import {
   listNotifications,
   markAllNotificationsAsRead,
   markNotificationAsRead,
+  registerUserFcmToken,
+  unregisterUserFcmToken,
 } from '../services/notification.service.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 
@@ -32,6 +34,24 @@ export async function markAllRead(req, res) {
   return sendSuccess(res, {
     statusCode: 200,
     message: 'All notifications marked as read',
+    data: result,
+  });
+}
+
+export async function registerFcmToken(req, res) {
+  const result = await registerUserFcmToken(req.user.id, req.body);
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Push notification device token registered',
+    data: result,
+  });
+}
+
+export async function unregisterFcmToken(req, res) {
+  const result = await unregisterUserFcmToken(req.user.id, req.body.token);
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Push notification device token removed',
     data: result,
   });
 }

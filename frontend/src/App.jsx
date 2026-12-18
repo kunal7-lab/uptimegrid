@@ -148,7 +148,28 @@ function AppLifecycle() {
     socket.on('inventory:stock_confirmed', handleDomainRefresh);
     socket.on('resource:transfer', handleDomainRefresh);
 
+    let unsubscribeFcm = () => {};
+    let fcmCancelled = false;
+    import('./services/firebaseMessaging')
+      .then(({ subscribeForegroundFcmMessages }) =>
+        subscribeForegroundFcmMessages((payload) => {
+          const title = payload?.notification?.title || 'UPTIMEGRID Push Alert';
+          toast(title, { icon: '🔔' });
+          dispatch(bumpRealtimeActivity());
+          if (user?.organizationId) {
+            dispatch(fetchNotifications({ page: 1, limit: 25 }));
+          }
+        })
+      )
+      .then((unsub) => {
+        if (fcmCancelled) unsub?.();
+        else unsubscribeFcm = unsub;
+      })
+      .catch(() => {});
+
     return () => {
+      fcmCancelled = true;
+      unsubscribeFcm?.();
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
       socket.off('notification:new', handleNewNotification);

@@ -2,12 +2,30 @@ import { Router } from 'express';
 import * as notificationController from '../controllers/notification.controller.js';
 import { authenticate, requireOrganization } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
-import { listNotificationsQuerySchema } from '../validators/analytics.validator.js';
+import {
+  listNotificationsQuerySchema,
+  registerFcmTokenSchema,
+  unregisterFcmTokenSchema,
+} from '../validators/analytics.validator.js';
 import { idParamSchema } from '../validators/common.validator.js';
 
 const router = Router();
 
-router.use(authenticate, requireOrganization);
+router.use(authenticate);
+
+router.post(
+  '/fcm-token',
+  validate({ body: registerFcmTokenSchema }),
+  notificationController.registerFcmToken
+);
+
+router.delete(
+  '/fcm-token',
+  validate({ body: unregisterFcmTokenSchema }),
+  notificationController.unregisterFcmToken
+);
+
+router.use(requireOrganization);
 
 router.get(
   '/',
