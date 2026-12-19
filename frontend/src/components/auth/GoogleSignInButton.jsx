@@ -122,7 +122,7 @@ export function GoogleSignInButton({
 
   const handleFallbackClick = () => {
     if (!clientId) {
-      toast.error('Configure VITE_GOOGLE_CLIENT_ID in frontend/.env to enable Google Sign-In');
+      toast.error('Google Sign-In is not configured (VITE_GOOGLE_CLIENT_ID missing)');
       return;
     }
     if (window.google?.accounts?.id) {

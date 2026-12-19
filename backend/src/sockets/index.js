@@ -1,6 +1,6 @@
 import { Server } from 'socket.io';
 import { prisma } from '../config/database.js';
-import { env } from '../config/env.js';
+import { env, isOriginAllowed } from '../config/env.js';
 import { NOTIFICATION_TYPES, ROLES } from '../constants/index.js';
 import { domainEvents } from '../services/eventBus.js';
 import { sendFcmNotificationsForOrgs } from '../services/fcm.service.js';
@@ -194,8 +194,7 @@ export function initializeSocketServer(httpServer) {
   const io = new Server(httpServer, {
     cors: {
       origin(origin, callback) {
-        if (!origin) return callback(null, true);
-        if (env.allowedOrigins.includes(origin) || env.allowedOrigins.includes('*')) {
+        if (isOriginAllowed(origin, env.allowedOrigins)) {
           return callback(null, true);
         }
         return callback(new Error('Not allowed by CORS'));
