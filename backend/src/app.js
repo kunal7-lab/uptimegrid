@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import { env } from './config/env.js';
+import { env, isOriginAllowed } from './config/env.js';
 import { requestIdMiddleware } from './middlewares/requestId.js';
 import { requestLoggerMiddleware } from './middlewares/requestLogger.js';
 import { sanitizeMiddleware } from './middlewares/sanitize.js';
@@ -17,19 +17,22 @@ export function createApp() {
   app.disable('x-powered-by');
 
   app.use(requestIdMiddleware);
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    })
+  );
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin) {
-          return callback(null, true);
-        }
-        if (env.allowedOrigins.includes(origin) || env.allowedOrigins.includes('*')) {
+        if (isOriginAllowed(origin, env.allowedOrigins)) {
           return callback(null, true);
         }
         return callback(new Error('Not allowed by CORS'));
       },
       credentials: true,
+      optionsSuccessStatus: 204,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'Idempotency-Key'],
     })

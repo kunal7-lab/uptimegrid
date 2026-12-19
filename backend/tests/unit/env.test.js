@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateEnv } from '../../src/config/env.js';
+import { isOriginAllowed, validateEnv } from '../../src/config/env.js';
 
 describe('validateEnv', () => {
   it('provides safe defaults in test environment', () => {
@@ -36,5 +36,14 @@ describe('validateEnv', () => {
       'http://localhost:5173',
       'https://uptimegrid.example.com',
     ]);
+  });
+
+  it('matches exact and wildcard subdomain origins securely via isOriginAllowed', () => {
+    const allowed = ['https://uptimegrid.vercel.app', 'https://uptimegrid-*.vercel.app'];
+    expect(isOriginAllowed('https://uptimegrid.vercel.app', allowed)).toBe(true);
+    expect(isOriginAllowed('https://uptimegrid.vercel.app/', allowed)).toBe(true);
+    expect(isOriginAllowed('https://uptimegrid-git-feat.vercel.app', allowed)).toBe(true);
+    expect(isOriginAllowed('https://evil-site.vercel.app', allowed)).toBe(false);
+    expect(isOriginAllowed('https://uptimegrid.vercel.app.evil.com', allowed)).toBe(false);
   });
 });

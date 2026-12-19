@@ -108,4 +108,22 @@ export function validateEnv(rawEnv = process.env) {
   });
 }
 
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function isOriginAllowed(origin, allowedOrigins = env.allowedOrigins) {
+  if (!origin) return true;
+  const normalizedOrigin = String(origin).trim().replace(/\/+$/, '');
+  for (const allowed of allowedOrigins) {
+    if (allowed === '*') return true;
+    if (allowed === normalizedOrigin) return true;
+    if (allowed.includes('*')) {
+      const pattern = new RegExp(`^${allowed.split('*').map(escapeRegex).join('[^/]+')}$`, 'i');
+      if (pattern.test(normalizedOrigin)) return true;
+    }
+  }
+  return false;
+}
+
 export const env = validateEnv(process.env);

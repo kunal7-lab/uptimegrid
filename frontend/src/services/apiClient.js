@@ -103,7 +103,7 @@ function notifySessionExpired() {
 
 export const apiClient = axios.create({
   baseURL: env.API_BASE_URL,
-  timeout: 15000,
+  timeout: 30000,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
@@ -128,7 +128,7 @@ async function coordinateTokenRefresh() {
     .post(
       `${env.API_BASE_URL}/auth/refresh`,
       refreshToken ? { refreshToken } : {},
-      { withCredentials: true, timeout: 10000 }
+      { withCredentials: true, timeout: 20000 }
     )
     .then((response) => {
       const payload = response.data?.data;
@@ -164,6 +164,7 @@ apiClient.interceptors.response.use(
     const isAuthAttempt =
       url.includes('/auth/login') ||
       url.includes('/auth/register') ||
+      url.includes('/auth/google') ||
       url.includes('/auth/refresh');
 
     if (status === 401 && originalRequest && !originalRequest._retried && !isAuthAttempt) {
