@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { AlertCircle, ImagePlus, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
+import { AlertCircle, ImageOff, ImagePlus, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import { mediaApi } from '../../services/api';
 import { Button } from '../ui/Button';
 
@@ -17,6 +17,7 @@ export function ImageUploadGallery({
   label = 'Industrial Component Photos',
   hint = 'JPEG, PNG, or WebP up to 5 MB. Automatically optimized via Cloudinary.',
   readOnly = false,
+  onUploadingChange,
 }) {
   const inputId = useId();
   const replaceInputRef = useRef(null);
@@ -26,6 +27,7 @@ export function ImageUploadGallery({
   const [previewUrl, setPreviewUrl] = useState(null);
   const [localError, setLocalError] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [failedUrls, setFailedUrls] = useState({});
 
   const validateClientFile = (file) => {
     if (!file) return 'No file selected';
@@ -62,6 +64,7 @@ export function ImageUploadGallery({
     setPreviewUrl(objectUrl);
     setLocalError(null);
     setUploading(true);
+    onUploadingChange?.(true);
     setProgress(5);
 
     try {
@@ -96,6 +99,7 @@ export function ImageUploadGallery({
       }
       setPreviewUrl(null);
       setUploading(false);
+      onUploadingChange?.(false);
       setProgress(0);
       setReplaceTargetPublicId(null);
     }
@@ -222,14 +226,27 @@ export function ImageUploadGallery({
                 href={img.url}
                 target="_blank"
                 rel="noreferrer"
-                className="block overflow-hidden bg-(--ug-bg)"
+                className="flex h-24 w-full items-center justify-center overflow-hidden bg-(--ug-bg)"
               >
-                <img
-                  src={img.url}
-                  alt={img.caption || `${img.category || 'Component'} photo`}
-                  loading="lazy"
-                  className="h-24 w-full object-cover transition-transform duration-200 group-hover:scale-105"
-                />
+                {failedUrls[img.url] ? (
+                  <div className="flex flex-col items-center gap-1 text-center font-mono text-[10px] text-(--ug-text-muted)">
+                    <ImageOff className="h-4 w-4 text-(--ug-emergency)" />
+                    <span>Unavailable</span>
+                  </div>
+                ) : (
+                  <img
+                    src={img.url}
+                    alt={img.caption || `${img.category || 'Component'} photo`}
+                    loading="lazy"
+                    onError={() =>
+                      setFailedUrls((prev) => ({
+                        ...prev,
+                        [img.url]: true,
+                      }))
+                    }
+                    className="h-24 w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                  />
+                )}
               </a>
               <div className="mt-1.5 flex items-center justify-between gap-1 font-mono text-[10px] text-(--ug-text-muted)">
                 <span>{img.format ? img.format.toUpperCase() : 'IMG'}</span>

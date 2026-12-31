@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Clock, Mail, MapPin, Phone, ShieldCheck } from 'lucide-react';
 import { ImageUploadGallery } from '../../components/common/ImageUploadGallery';
+import { PartThumbnail } from '../../components/common/PartThumbnail';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { Badge } from '../../components/ui/Badge';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -162,16 +163,19 @@ export function SupplierDetailPage({ inWorkspace = false }) {
                     key={item._id}
                     className="flex flex-wrap items-center justify-between gap-3 border border-(--ug-border) bg-(--ug-bg) p-3.5 text-xs"
                   >
-                    <div>
-                      <Link
-                        to={`${inWorkspace ? '/app' : ''}/parts/${item.sparePartId}`}
-                        className="font-mono font-bold text-(--ug-accent) hover:underline"
-                      >
-                        {item.partNumber}
-                      </Link>
-                      <div className="font-display text-sm font-semibold">{item.partName}</div>
-                      <div className="text-(--ug-text-muted)">
-                        {item.manufacturer} • {item.category} • {item.condition}
+                    <div className="flex items-center gap-3">
+                      <PartThumbnail images={item.images} alt={item.partName} className="h-10 w-10" />
+                      <div>
+                        <Link
+                          to={`${inWorkspace ? '/app' : ''}/parts/${item.sparePartId}`}
+                          className="font-mono font-bold text-(--ug-accent) hover:underline"
+                        >
+                          {item.partNumber}
+                        </Link>
+                        <div className="font-display text-sm font-semibold">{item.partName}</div>
+                        <div className="text-(--ug-text-muted)">
+                          {item.manufacturer} • {item.category} • {item.condition}
+                        </div>
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-4">

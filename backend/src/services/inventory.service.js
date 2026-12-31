@@ -118,6 +118,12 @@ export async function listInventory(query) {
     const rows = await prisma.inventory.findMany({
       where,
       include: {
+        sparePart: {
+          select: {
+            id: true,
+            images: true,
+          },
+        },
         supplier: {
           select: {
             id: true,
@@ -155,6 +161,12 @@ export async function listInventory(query) {
     prisma.inventory.findMany({
       where,
       include: {
+        sparePart: {
+          select: {
+            id: true,
+            images: true,
+          },
+        },
         supplier: {
           select: {
             id: true,
@@ -216,6 +228,7 @@ export async function createInventoryItem(user, payload, context = {}) {
       category: payload.category,
       machineModels: payload.machineModels,
       technicalSpecs: payload.technicalSpecs,
+      images: payload.images || [],
       userId: user.id,
       organizationId: user.organizationId,
     });
@@ -290,6 +303,14 @@ export async function createInventoryItem(user, payload, context = {}) {
       sharingConditions: payload.sharingConditions || null,
       images: payload.images || [],
       updatedById: user.id,
+    },
+    include: {
+      sparePart: {
+        select: {
+          id: true,
+          images: true,
+        },
+      },
     },
   });
 
@@ -409,7 +430,17 @@ export async function updateInventoryItem(user, inventoryId, payload, context = 
       data,
     });
     if (resCount.count === 0) return null;
-    return tx.inventory.findUnique({ where: { id: inventoryId } });
+    return tx.inventory.findUnique({
+      where: { id: inventoryId },
+      include: {
+        sparePart: {
+          select: {
+            id: true,
+            images: true,
+          },
+        },
+      },
+    });
   });
 
   if (!updated) {
@@ -505,7 +536,17 @@ export async function confirmInventoryStock(user, inventoryId, payload = {}, con
       data,
     });
     if (res.count === 0) return null;
-    return tx.inventory.findUnique({ where: { id: inventoryId } });
+    return tx.inventory.findUnique({
+      where: { id: inventoryId },
+      include: {
+        sparePart: {
+          select: {
+            id: true,
+            images: true,
+          },
+        },
+      },
+    });
   });
 
   if (!updated) {

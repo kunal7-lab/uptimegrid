@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import { Plus, Share2 } from 'lucide-react';
+import { PartThumbnail } from '../../components/common/PartThumbnail';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -200,15 +201,22 @@ export function ResourceSharingPage() {
                 <Card key={resItem._id} className="flex flex-col justify-between gap-4">
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="font-mono text-xs font-bold text-(--ug-accent)">
-                          {resItem.partNumber}
-                        </span>
-                        <h2 className="mt-1 font-display text-base font-bold">
-                          {resItem.partName}
-                        </h2>
-                        <div className="text-xs text-(--ug-text-muted)">
-                          {resItem.manufacturer} • {resItem.warehouseName}
+                      <div className="flex items-start gap-3">
+                        <PartThumbnail
+                          images={resItem.images}
+                          alt={resItem.partName}
+                          className="h-11 w-11"
+                        />
+                        <div>
+                          <span className="font-mono text-xs font-bold text-(--ug-accent)">
+                            {resItem.partNumber}
+                          </span>
+                          <h2 className="mt-1 font-display text-base font-bold">
+                            {resItem.partName}
+                          </h2>
+                          <div className="text-xs text-(--ug-text-muted)">
+                            {resItem.manufacturer} • {resItem.warehouseName}
+                          </div>
                         </div>
                       </div>
                       <Badge tone="info">SHARED</Badge>

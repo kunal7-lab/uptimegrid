@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { ImageUploadGallery } from '../../components/common/ImageUploadGallery';
+import { PartThumbnail } from '../../components/common/PartThumbnail';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -67,6 +68,7 @@ export function InventoryPage() {
     images: [],
   });
   const [savingAdd, setSavingAdd] = useState(false);
+  const [uploadingAdd, setUploadingAdd] = useState(false);
 
   // Edit modal
   const [editTarget, setEditTarget] = useState(null);
@@ -79,6 +81,7 @@ export function InventoryPage() {
     images: [],
   });
   const [savingEdit, setSavingEdit] = useState(false);
+  const [uploadingEdit, setUploadingEdit] = useState(false);
 
   // Delete confirm modal
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -409,14 +412,12 @@ export function InventoryPage() {
                   <tr key={item._id} className="hover:bg-(--ug-surface-elevated)/40">
                     <td className="p-3">
                       <div className="flex items-center gap-2.5">
-                        {item.images?.[0]?.url && (
-                          <img
-                            src={item.images[0].url}
-                            alt={item.partName}
-                            loading="lazy"
-                            className="h-9 w-9 shrink-0 border border-(--ug-border) object-cover"
-                          />
-                        )}
+                        <PartThumbnail
+                          images={item.images}
+                          alt={item.partName}
+                          className="h-9 w-9"
+                          iconClassName="h-4 w-4 text-(--ug-accent)"
+                        />
                         <div>
                           <div className="font-mono font-bold text-(--ug-accent)">
                             {item.partNumber}
@@ -572,6 +573,7 @@ export function InventoryPage() {
           <ImageUploadGallery
             images={addForm.images}
             onChange={(nextImages) => setAddForm((prev) => ({ ...prev, images: nextImages }))}
+            onUploadingChange={setUploadingAdd}
             category="SUPPLIER_PRODUCT"
             maxImages={4}
             label="Supplier Product Photos (Optional)"
@@ -580,7 +582,7 @@ export function InventoryPage() {
             <Button variant="ghost" onClick={() => setShowAddModal(false)}>
               Cancel
             </Button>
-            <Button type="submit" loading={savingAdd}>
+            <Button type="submit" loading={savingAdd} disabled={uploadingAdd}>
               Create Inventory
             </Button>
           </div>
@@ -643,7 +645,17 @@ export function InventoryPage() {
           </label>
           <ImageUploadGallery
             images={editForm.images}
-            onChange={(nextImages) => setEditForm((prev) => ({ ...prev, images: nextImages }))}
+            onChange={(nextImages) => {
+              setEditForm((prev) => ({ ...prev, images: nextImages }));
+              if (editTarget?._id) {
+                setItems((prev) =>
+                  prev.map((row) =>
+                    row._id === editTarget._id ? { ...row, images: nextImages } : row
+                  )
+                );
+              }
+            }}
+            onUploadingChange={setUploadingEdit}
             category="SUPPLIER_PRODUCT"
             targetType="inventory"
             targetId={editTarget?._id}
@@ -654,7 +666,7 @@ export function InventoryPage() {
             <Button variant="ghost" onClick={() => setEditTarget(null)}>
               Cancel
             </Button>
-            <Button type="submit" loading={savingEdit}>
+            <Button type="submit" loading={savingEdit} disabled={uploadingEdit}>
               Save Changes
             </Button>
           </div>

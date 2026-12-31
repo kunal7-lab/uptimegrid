@@ -192,6 +192,7 @@ export async function findOrCreateSparePart({
   category,
   machineModels = [],
   technicalSpecs = {},
+  images = [],
   userId = null,
   organizationId = null,
 }) {
@@ -221,6 +222,7 @@ export async function findOrCreateSparePart({
         category: normalizeCategory(category),
         machineModels: [...new Set((machineModels || []).map((v) => String(v).trim()).filter(Boolean))],
         technicalSpecs: parseTechnicalSpecsInput(technicalSpecs),
+        images: Array.isArray(images) ? images : [],
         organizationId: organizationId || null,
         createdById: userId || null,
       },
