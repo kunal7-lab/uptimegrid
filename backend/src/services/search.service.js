@@ -164,6 +164,12 @@ export async function searchSparePartsAndInventory(input = {}) {
   const rawCandidates = await prisma.inventory.findMany({
     where,
     include: {
+      sparePart: {
+        select: {
+          id: true,
+          images: true,
+        },
+      },
       supplier: {
         select: {
           id: true,

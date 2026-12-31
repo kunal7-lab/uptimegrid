@@ -63,6 +63,7 @@ export function CreateEmergencyPage() {
     description: '',
   });
   const [images, setImages] = useState([]);
+  const [uploadingImages, setUploadingImages] = useState(false);
 
   const handleAiPrefill = async () => {
     if (!aiPrompt.trim()) return;
@@ -308,6 +309,7 @@ export function CreateEmergencyPage() {
             <ImageUploadGallery
               images={images}
               onChange={setImages}
+              onUploadingChange={setUploadingImages}
               category="DAMAGED_MACHINERY"
               maxImages={4}
               label="Damaged Machinery / Broken Part Photos (Optional)"
@@ -319,7 +321,13 @@ export function CreateEmergencyPage() {
             <Button variant="ghost" onClick={() => navigate('/app/emergency')}>
               Cancel
             </Button>
-            <Button type="submit" variant="emergency" size="lg" loading={submitting}>
+            <Button
+              type="submit"
+              variant="emergency"
+              size="lg"
+              loading={submitting}
+              disabled={uploadingImages}
+            >
               <AlertTriangle className="h-4 w-4" />
               Broadcast Emergency SOS
             </Button>

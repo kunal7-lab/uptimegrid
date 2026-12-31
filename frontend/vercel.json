@@ -6,7 +6,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!assets/|og-image\\.jpg|og-image\\.png|favicon\\.svg|firebase-messaging-sw\\.js|robots\\.txt).*)",
       "destination": "/index.html"
     }
   ],

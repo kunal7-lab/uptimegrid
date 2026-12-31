@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, List, Map as MapIcon, MapPin, Phone, ShieldCheck } from 'lucide-react';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
+import { PartThumbnail } from '../../components/common/PartThumbnail';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -202,13 +203,21 @@ export function SuppliersPage({ inWorkspace = false }) {
               <Card key={sup._id} className="flex flex-col justify-between gap-4">
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h2 className="font-display text-base font-bold">{sup.displayName}</h2>
-                      <div className="mt-1 flex items-center gap-1.5 text-xs text-(--ug-text-muted)">
-                        <MapPin className="h-3.5 w-3.5 text-(--ug-accent)" />
-                        <span>
-                          {sup.address?.industrialZone || sup.address?.city}, {sup.address?.state}
-                        </span>
+                    <div className="flex items-start gap-2.5">
+                      <PartThumbnail
+                        images={sup.images}
+                        alt={sup.displayName}
+                        className="h-10 w-10"
+                        hideWhenEmpty
+                      />
+                      <div>
+                        <h2 className="font-display text-base font-bold">{sup.displayName}</h2>
+                        <div className="mt-1 flex items-center gap-1.5 text-xs text-(--ug-text-muted)">
+                          <MapPin className="h-3.5 w-3.5 text-(--ug-accent)" />
+                          <span>
+                            {sup.address?.industrialZone || sup.address?.city}, {sup.address?.state}
+                          </span>
+                        </div>
                       </div>
                     </div>
                     <Badge tone={sup.verificationStatus === 'VERIFIED' ? 'success' : 'warning'}>

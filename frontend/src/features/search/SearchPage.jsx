@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
+import { PartThumbnail } from '../../components/common/PartThumbnail';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -52,14 +53,7 @@ function ResultCard({
       <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-start gap-3">
-            {item.images?.[0]?.url && (
-              <img
-                src={item.images[0].url}
-                alt={item.partName}
-                loading="lazy"
-                className="h-12 w-12 shrink-0 border border-(--ug-border) bg-(--ug-bg) object-cover"
-              />
-            )}
+            <PartThumbnail images={item.images} alt={item.partName} className="h-12 w-12" />
             <div>
               <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs font-bold text-(--ug-accent)">
@@ -795,10 +789,15 @@ export function SearchPage({ inWorkspace = false }) {
               {allItems.map((item) => (
                 <tr key={item.inventoryId} className="hover:bg-(--ug-surface-elevated)/40">
                   <td className="p-3">
-                    <div className="font-mono font-bold text-(--ug-accent)">
-                      {item.partNumber}
+                    <div className="flex items-center gap-2.5">
+                      <PartThumbnail images={item.images} alt={item.partName} className="h-9 w-9" iconClassName="h-4 w-4 text-(--ug-accent)" />
+                      <div>
+                        <div className="font-mono font-bold text-(--ug-accent)">
+                          {item.partNumber}
+                        </div>
+                        <div className="font-medium">{item.partName}</div>
+                      </div>
                     </div>
-                    <div className="font-medium">{item.partName}</div>
                   </td>
                   <td className="p-3 font-mono">{item.matchTier}</td>
                   <td className="p-3">{item.supplierName}</td>

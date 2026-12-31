@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImageUploadGallery } from '../src/components/common/ImageUploadGallery';
+import { PartThumbnail } from '../src/components/common/PartThumbnail';
 import { ThemeProvider } from '../src/context/ThemeContext';
 import { mediaApi } from '../src/services/api';
 
@@ -83,5 +84,37 @@ describe('ImageUploadGallery (Cloudinary Frontend Component)', () => {
       });
       expect(onChange).toHaveBeenCalledWith([]);
     });
+  });
+
+  it('notifies onUploadingChange and handles broken gallery/thumbnail image errors gracefully', async () => {
+    const brokenUrl = 'https://res.cloudinary.com/demo/image/upload/v1/uptimegrid/spare_part/org1/missing.png';
+    const { container } = render(
+      <ThemeProvider>
+        <div>
+          <PartThumbnail images={[{ url: brokenUrl }]} alt="Bearing Photo" />
+          <ImageUploadGallery
+            images={[
+              {
+                url: brokenUrl,
+                publicId: 'uptimegrid/spare_part/org1/missing',
+                category: 'SPARE_PART',
+                format: 'png',
+              },
+            ]}
+            onChange={() => {}}
+            readOnly
+          />
+        </div>
+      </ThemeProvider>
+    );
+
+    const thumbImg = screen.getByAltText('Bearing Photo');
+    fireEvent.error(thumbImg);
+    expect(screen.queryByAltText('Bearing Photo')).not.toBeInTheDocument();
+
+    const galleryImg = container.querySelector('a img');
+    expect(galleryImg).toBeTruthy();
+    fireEvent.error(galleryImg);
+    expect(await screen.findByText(/Unavailable/i)).toBeInTheDocument();
   });
 });

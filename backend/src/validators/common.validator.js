@@ -35,6 +35,11 @@ export const coordinatesSchema = z.object({
   latitude: z.coerce.number().min(-90).max(90),
 });
 
+const optionalPositiveInt = z.preprocess(
+  (val) => (val === null || val === undefined || val === '' ? undefined : val),
+  z.coerce.number().int().positive().optional()
+);
+
 export const imageAssetInputSchema = z.object({
   url: z
     .string()
@@ -53,11 +58,27 @@ export const imageAssetInputSchema = z.object({
     }),
   category: z
     .enum(['SPARE_PART', 'DAMAGED_MACHINERY', 'EMERGENCY_SOS', 'SUPPLIER_PRODUCT'])
-    .optional(),
-  caption: z.string().trim().max(200).optional(),
-  checksum: z.string().trim().max(128).optional(),
-  width: z.coerce.number().int().positive().optional(),
-  height: z.coerce.number().int().positive().optional(),
-  format: z.string().trim().max(20).optional(),
-  bytes: z.coerce.number().int().positive().optional(),
+    .nullish()
+    .transform((val) => val ?? undefined),
+  caption: z
+    .string()
+    .trim()
+    .max(200)
+    .nullish()
+    .transform((val) => val || undefined),
+  checksum: z
+    .string()
+    .trim()
+    .max(128)
+    .nullish()
+    .transform((val) => val || undefined),
+  width: optionalPositiveInt,
+  height: optionalPositiveInt,
+  format: z
+    .string()
+    .trim()
+    .max(20)
+    .nullish()
+    .transform((val) => val || undefined),
+  bytes: optionalPositiveInt,
 });

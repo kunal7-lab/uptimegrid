@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../../src/config/database.js';
 import { ROLES } from '../../src/constants/index.js';
+import { rankCandidates } from '../../src/services/ranking.service.js';
+import { toInventoryDto } from '../../src/utils/prismaMappers.js';
+import { imageAssetInputSchema } from '../../src/validators/common.validator.js';
 import {
   assertAssetOwnership,
   assertCategoryRolePermission,
@@ -263,5 +266,56 @@ describe('Cloudinary Security, Validation & Service Layer', () => {
       { cloudinaryClient: mockClient }
     );
     expect(delRes.deleted).toBe(true);
+  });
+
+  it('propagates SparePart images into Inventory DTO and ranking when inventory images are empty, and accepts nullish metadata', () => {
+    const partPhoto = {
+      url: 'https://res.cloudinary.com/demo/image/upload/v1/uptimegrid/spare_part/org-1/bearing.png',
+      publicId: 'uptimegrid/spare_part/org-1/bearing',
+      category: 'SPARE_PART',
+      caption: null,
+      checksum: null,
+      width: null,
+      height: null,
+      format: 'png',
+      bytes: null,
+    };
+
+    const parsed = imageAssetInputSchema.parse(partPhoto);
+    expect(parsed.url).toBe(partPhoto.url);
+    expect(parsed.caption).toBeUndefined();
+    expect(parsed.width).toBeUndefined();
+
+    const dto = toInventoryDto({
+      id: 'inv-1',
+      organizationId: 'org-1',
+      sparePartId: 'part-1',
+      partName: 'SKF 6205 Bearing',
+      partNumber: 'SKF-6205',
+      manufacturer: 'SKF',
+      category: 'BEARINGS',
+      quantity: 4,
+      reservedQuantity: 0,
+      images: [],
+      sparePart: {
+        id: 'part-1',
+        images: [parsed],
+      },
+    });
+    expect(dto.images).toHaveLength(1);
+    expect(dto.images[0].url).toBe(partPhoto.url);
+
+    const [ranked] = rankCandidates(
+      [
+        {
+          ...dto,
+          images: [],
+          sparePart: { id: 'part-1', images: [parsed] },
+        },
+      ],
+      { partNumber: 'SKF-6205', manufacturer: 'SKF', quantity: 1 }
+    );
+    expect(ranked.images).toHaveLength(1);
+    expect(ranked.images[0].url).toBe(partPhoto.url);
   });
 });

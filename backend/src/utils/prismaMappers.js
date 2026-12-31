@@ -71,6 +71,9 @@ export function toInventoryDto(inv) {
   const availableQuantity = Math.max(0, quantity - reservedQuantity);
   const isLowStock = availableQuantity <= (rest.lowStockThreshold ?? 2);
 
+  const ownImages = normalizeJsonArray(rest.images);
+  const partImages = normalizeJsonArray(sparePart?.images);
+
   return {
     ...rest,
     _id: rest.id,
@@ -78,7 +81,7 @@ export function toInventoryDto(inv) {
     technicalSpecs: normalizeJsonObject(rest.technicalSpecs),
     address: rest.address ? normalizeJsonObject(rest.address) : null,
     sharingConditions: rest.sharingConditions ? normalizeJsonObject(rest.sharingConditions) : undefined,
-    images: normalizeJsonArray(rest.images),
+    images: ownImages.length > 0 ? ownImages : partImages,
     warehouseLocation: toGeoPoint(rest.longitude, rest.latitude),
     availableQuantity,
     isLowStock,

@@ -25,6 +25,7 @@ export function PartDetailPage({ inWorkspace = false }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [reservingId, setReservingId] = useState(null);
+  const [failedHeroUrls, setFailedHeroUrls] = useState({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -101,25 +102,42 @@ export function PartDetailPage({ inWorkspace = false }) {
         <>
           <div className="grid gap-6 lg:grid-cols-12">
             <Card className="space-y-4 lg:col-span-5">
-              <div className="flex h-52 items-center justify-center overflow-hidden border border-(--ug-border) bg-(--ug-bg) ug-blueprint-grid">
-                {(part.images?.[0]?.url || listings.find((l) => l.images?.length)?.images?.[0]?.url) ? (
-                  <img
-                    src={part.images?.[0]?.url || listings.find((l) => l.images?.length)?.images?.[0]?.url}
-                    alt={part.partName}
-                    className="h-full w-full object-contain p-2"
-                  />
-                ) : (
-                  <div className="text-center space-y-2">
-                    <Cpu className="mx-auto h-12 w-12 text-(--ug-accent)" />
-                    <div className="font-mono text-sm font-bold text-(--ug-accent)">
-                      {part.partNumber}
-                    </div>
-                    <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
-                      {part.category} • {part.unitOfMeasure}
-                    </div>
+              {(() => {
+                const candidateImages =
+                  part.images?.length > 0
+                    ? part.images
+                    : listings.flatMap((l) => l.images || []);
+                const heroImage = candidateImages.find(
+                  (img) => img?.url && !failedHeroUrls[img.url]
+                );
+                return (
+                  <div className="flex h-52 items-center justify-center overflow-hidden border border-(--ug-border) bg-(--ug-bg) ug-blueprint-grid">
+                    {heroImage ? (
+                      <img
+                        src={heroImage.url}
+                        alt={part.partName}
+                        onError={() =>
+                          setFailedHeroUrls((prev) => ({
+                            ...prev,
+                            [heroImage.url]: true,
+                          }))
+                        }
+                        className="h-full w-full object-contain p-2"
+                      />
+                    ) : (
+                      <div className="text-center space-y-2">
+                        <Cpu className="mx-auto h-12 w-12 text-(--ug-accent)" />
+                        <div className="font-mono text-sm font-bold text-(--ug-accent)">
+                          {part.partNumber}
+                        </div>
+                        <div className="font-mono text-[11px] uppercase text-(--ug-text-muted)">
+                          {part.category} • {part.unitOfMeasure}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                );
+              })()}
 
               {(part.images?.length > 0 || listings.some((l) => l.images?.length > 0)) && (
                 <ImageUploadGallery
